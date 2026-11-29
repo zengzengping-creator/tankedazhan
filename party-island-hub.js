@@ -209,7 +209,7 @@ function renderPartyTeam(title, body) {
       <div><b>统一服务器</b><span class="${connected?"online":"offline"}">${connected?"● 组队已连接":"● 未连接"}</span></div>
       <small class="party-server-scope">一个地址同时用于：👥组队 · 🧩模组 · 💎充值 · 👑VIP</small>
       <label>服务器地址<input id="party-server-url" placeholder="https://你的服务器地址" value="${escapePartyHtml(serverUrl)}"></label>
-      <label>玩家名字<input id="party-player-name" maxlength="18" value="${escapePartyHtml(player.name)}"></label>
+      <label>玩家名字<input id="party-player-name" maxlength="18" placeholder="注册唯一昵称后才能组队" value="${escapePartyHtml(player.nameRegistered===true?player.name:"")}"></label>
       <div class="party-server-actions"><button id="party-server-save">保存并连接</button><button id="party-server-check">检查全部服务</button></div>
       <div id="party-server-health" class="party-server-health"></div>
     </div>
@@ -247,7 +247,8 @@ function renderPartyTeam(title, body) {
 
   const saveSettings = async () => {
     const url=body.querySelector("#party-server-url")?.value.trim()||"";
-    const name=body.querySelector("#party-player-name")?.value.trim()||player.name;
+    const name=body.querySelector("#party-player-name")?.value.trim()||"";
+    if(!name){metaToast("游客不可组队，请先填写唯一玩家名字");return false;}
     if(typeof setCommunityServerUrl==="function")setCommunityServerUrl(url);
     try{
       if(typeof setCommunityPlayerName==="function")await setCommunityPlayerName(name);
