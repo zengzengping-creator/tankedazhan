@@ -320,6 +320,7 @@ function renderProfile(title, body) {
       <small id="profile-entry-rank">入服序号：尚未取得</small>
       <small>当前坦克：${esc(PLAYER_TANK_CLASSES[selectedPlayerTank]?.name||"普通坦克")}</small>
       <small>赛季经验：${Number(metaData.seasonXp)||0}</small>
+      ${p.nameRegistered?"<small>昵称已锁定，不可修改</small>":`<label>注册唯一昵称 <input id="profile-name" maxlength="18" placeholder="输入名字"></label><label>服务器地址 <input id="profile-server" value="${esc(getCommunityServerUrl())}" placeholder="https://游戏服务器"></label><button id="profile-register">确认注册（不可修改）</button><small id="profile-name-error"></small>`}
       <button id="profile-team">👥 ${p.nameRegistered?"直接组队":"注册名字后组队"}</button>
     </div>
     <div class="meta-recharge-rate"><b>🏆 最强坦克（基础属性评分）</b><small>${best?esc(best.name)+" · 战力 "+power(best):"暂无"}</small></div>
@@ -331,9 +332,21 @@ function renderProfile(title, body) {
     <div class="party-bag-grid">${skins.map(i=>`<div><i style="background:${esc(i.color||"#708090")}"></i><b>${esc(i.name)}</b><small> ${esc(i.rarity||"")}${islandData.equippedSkin===i.id?" · 已装备":""}</small></div>`).join("")||"<small>暂无皮肤</small>"}</div>
     <h4>我的资产</h4><div class="meta-list">${[["金币","coins"],["坦克币","tankCoins"],["中级坦克币","midTankCoins"],["高级坦克币","highTankCoins"],["终极坦克币","ultimateTankCoins"]].map(([label,key])=>`<div class="meta-row"><b>${label}</b><span>${Number(islandData[key])||0}</span></div>`).join("")}</div>`;
   body.querySelector("#profile-team").onclick=()=>openMetaPanel("team");
+  const register=body.querySelector("#profile-register");
+  if(register)register.onclick=async()=>{
+    const name=body.querySelector("#profile-name").value.trim();
+    const url=body.querySelector("#profile-server").value.trim();
+    const error=body.querySelector("#profile-name-error");
+    if(!name){error.textContent="请输入名字";return;}
+    if(!url){error.textContent="请配置统一游戏服务器地址";return;}
+    if(!confirm("昵称注册后不能修改，确认使用？"))return;
+    register.disabled=true;
+    try{setCommunityServerUrl(url);await setCommunityPlayerName(name);renderProfile(title,body);}
+    catch(err){error.textContent=err.message;register.disabled=false;}
+  };
   if(getCommunityServerUrl()){
     const label=body.querySelector("#profile-entry-rank");
-    communityFetch("/api/event/server-milestone/enter",{method:"POST",body:JSON.stringify({playerId:p.id,playerName:p.nameRegistered?p.name:"游客"})}).then(data=>{
+    communityFetch("/api/event/server-milestone?playerId="+encodeURIComponent(p.id)).then(data=>{
       if(label.isConnected&&data.event?.registrationRank)label.textContent="入服序号：第 "+data.event.registrationRank+" 名";
     }).catch(()=>{if(label.isConnected)label.textContent="入服序号：服务器暂不可用";});
   }
@@ -1140,7 +1153,7 @@ function updateMetaHudLocation() {
   const onIsland = typeof islandWorldActive !== "undefined" && islandWorldActive;
   if (top) top.classList.toggle("island-only-hidden", !onIsland);
   if (right) right.classList.toggle("island-only-hidden", !onIsland);
-  if (!onIsland && modal && !modal.classList.contains("hidden")) modal.classList.add("hidden");
+  // Explicitly opened panels must stay visible in the lobby as well as on the island.
 }
 
 ensurePetData();
