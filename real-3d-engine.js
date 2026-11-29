@@ -30,12 +30,16 @@
     try { return new THREE.Color(hex || fallback); } catch (_) { return new THREE.Color(fallback); }
   }
 
+  const qualityProfiles={smooth:{ratio:1,shadow:1024},hd:{ratio:2,shadow:2048},ultra:{ratio:3,shadow:4096}};
+  function quality(){let k="hd";try{k=localStorage.getItem("tankVisualQuality_v2")||"hd";}catch(_){}return qualityProfiles[k]||qualityProfiles.hd;}
+  function applyQuality(renderer,scene){const q=quality(),ratio=Math.min(q.ratio,Math.max(1,window.devicePixelRatio||1)*1.5);if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);if(scene)scene.traverse(o=>{if(o.isDirectionalLight&&o.castShadow&&o.shadow.mapSize.x!==q.shadow){o.shadow.mapSize.set(q.shadow,q.shadow);o.shadow.map?.dispose();o.shadow.map=null;o.shadow.needsUpdate=true;}});}
   function addLights(scene) {
     scene.add(new THREE.HemisphereLight(0xdaf3ff, 0x34452f, 1.95));
     const sun = new THREE.DirectionalLight(0xffffff, 2.35);
     sun.position.set(8, 15, 6);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(quality().shadow,quality().shadow);
+    sun.shadow.bias=-.0005;sun.shadow.normalBias=.025;
     sun.shadow.camera.left = -12;
     sun.shadow.camera.right = 12;
     sun.shadow.camera.top = 12;
@@ -45,7 +49,7 @@
 
   function makeRenderer(parent, className) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.75));
+    applyQuality(renderer);
     renderer.setSize(520, 520, false);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -169,23 +173,23 @@
 
   // Reusable hand-painted procedural terrain textures; no external image download required.
   function makeGroundTexture(theme){
-    const canvas=document.createElement("canvas");canvas.width=canvas.height=512;const ctx=canvas.getContext("2d");
+    const canvas=document.createElement("canvas");canvas.width=canvas.height=1024;const ctx=canvas.getContext("2d");ctx.scale(2,2);
     const base=["#66747c","#c8a474","#d5e3ea","#52645a"][theme];ctx.fillStyle=base;ctx.fillRect(0,0,512,512);
     let seed=3419+theme;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
-    for(let i=0;i<9000;i++){const x=rnd()*512,y=rnd()*512,r=rnd()*2+.3;ctx.fillStyle=rnd()>.5?"rgba(255,255,255,.065)":"rgba(20,24,28,.075)";ctx.fillRect(x,y,r,r);}
+    for(let i=0;i<20000;i++){const x=rnd()*512,y=rnd()*512,r=rnd()*2+.3;ctx.fillStyle=rnd()>.5?"rgba(255,255,255,.065)":"rgba(20,24,28,.075)";ctx.fillRect(x,y,r,r);}
     if(theme===0||theme===3){ctx.strokeStyle="rgba(20,30,35,.12)";ctx.lineWidth=2;for(let i=0;i<=512;i+=64){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,512);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(512,i);ctx.stroke();}}
     if(theme===1){ctx.strokeStyle="rgba(139,97,57,.12)";for(let i=0;i<512;i+=14){ctx.beginPath();for(let x=0;x<=512;x+=8)ctx.lineTo(x,i+Math.sin(x/34+i/18)*5);ctx.stroke();}}
     if(theme===2){ctx.fillStyle="rgba(255,255,255,.25)";for(let i=0;i<100;i++){ctx.beginPath();ctx.ellipse(rnd()*512,rnd()*512,rnd()*13+1,rnd()*5+1,rnd()*3,0,Math.PI*2);ctx.fill();}}
-    const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);return t;
+    const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);t.anisotropy=8;return t;
   }
   // V2 arena: render the exact host-synchronized world in 3D, with a 2D fallback.
   globalThis.createArena3D=function(fallback,options={}){
     const host=document.createElement("div");host.style.cssText=options.preview?"width:100%;aspect-ratio:16/10;position:relative;overflow:hidden;border-radius:12px":"width:min(90vw,65vh,520px);aspect-ratio:1;flex:none;position:relative";fallback.before(host);
     let renderer;
     try{renderer=makeRenderer(host,"v2-arena-canvas");}catch(e){host.remove();throw e;}
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.domElement.style.cssText="width:100%;height:100%;display:block;touch-action:none";fallback.style.display="none";
+    applyQuality(renderer);renderer.domElement.style.cssText="width:100%;height:100%;display:block;touch-action:none";fallback.style.display="none";
     const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(43,1,.1,90);
-    camera.position.set(8,26,16);camera.lookAt(0,0,0);addLights(scene);renderer.toneMappingExposure=1.04;
+    camera.position.set(8,26,16);camera.lookAt(0,0,0);addLights(scene);renderer.toneMappingExposure=1.13;
     const landscape=new THREE.Group(),dynamic=new THREE.Group();scene.add(landscape,dynamic);
     const tanks=new Map(),walls=new Map(),shots=new Map(),drops=new Map();let currentTheme=-1,currentStage=-1,terrainTexture=null;
     const mat=(c,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:.65,metalness:metal});
@@ -233,7 +237,7 @@
       syncMap(drops,w.items,(a)=>a.x+":"+a.y+":"+a.type,a=>new THREE.Mesh(new THREE.OctahedronGeometry(.19),mat(({repair:0x8be8a7,shield:0x6edbff,boost:0xffca4a,base:0xf2f2e5})[a.type]||0xffd359,.3)),(m,a)=>{const [x,z]=pos(a.x,a.y);m.position.set(x,.45,z);m.rotation.y=performance.now()/650;});
       // Shots are transient; pool by slot instead of allocating each frame.
       syncMap(shots,w.shots.map((a,i)=>({...a,slot:i})),a=>a.slot,a=>new THREE.Mesh(new THREE.SphereGeometry(.065,8,6),new THREE.MeshBasicMaterial({color:0xffde8b})),(m,a)=>{const [x,z]=pos(a.x,a.y);m.position.set(x,.56,z);m.material.color.set(a.enemy?0xff704b:0xfff1ab);});
-      const width=Math.max(1,host.clientWidth),height=Math.max(1,host.clientHeight);const pr=renderer.getPixelRatio();if(renderer.domElement.width!==Math.floor(width*pr)||renderer.domElement.height!==Math.floor(height*pr)){renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();}renderer.render(scene,camera);
+      const width=Math.max(1,host.clientWidth),height=Math.max(1,host.clientHeight);const pr=renderer.getPixelRatio();if(renderer.domElement.width!==Math.floor(width*pr)||renderer.domElement.height!==Math.floor(height*pr)){renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();}applyQuality(renderer,scene);renderer.render(scene,camera);
     }
     return {render,dispose(){for(const o of [...scene.children])dispose(o);terrainTexture?.dispose();renderer.dispose();host.remove();fallback.style.display="";}};
   };
@@ -1360,6 +1364,7 @@
 
   function resizeRenderer(renderer, camera, host) {
     if (!renderer || !camera || !host) return;
+    applyQuality(renderer,renderer===mainRenderer?mainScene:islandScene);
     const rect = host.getBoundingClientRect();
     const w = Math.max(1, Math.round(rect.width));
     const h = Math.max(1, Math.round(rect.height));
