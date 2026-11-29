@@ -550,7 +550,7 @@ function publicTeam(team){
   return {
     code:team.code,
     hostId:team.hostId,
-    mode:team.mode,
+    mode:team.mode,map:team.map||0,
     members:[...team.members.values()].map(m=>({id:m.id,name:m.name,ready:m.ready,host:m.id===team.hostId}))
   };
 }
@@ -564,6 +564,8 @@ function leaveTeam(client){
   client.teamCode="";
   if(!team)return;
   team.members.delete(client.id);
+  if(team.match){for(const m of team.members.values())send(m.ws,{type:"coop_end",match:team.match});team.match=null;}
+  for(const m of team.members.values())m.ready=false;
   if(!team.members.size){
     teams.delete(team.code);return;
   }
@@ -597,14 +599,15 @@ wss.on("connection",(ws)=>{
     if(msg.type==="create_team"){
       leaveTeam(client);
       const code=teamCode();
-      const team={code,hostId:client.id,mode:"story",members:new Map()};
-      team.members.set(client.id,{id:client.id,name:client.name,ready:true,ws});
-      teams.set(code,team);client.teamCode=code;broadcastTeam(team);return;
+      const team={code,hostId:client.id,mode:"story",map:0,members:new Map()};
+      team.members.set(client.id,{id:client.id,name:client.name,ready:false,ws});
+      teams.set(code,team);client.teamCode=code;for(const m of team.members.values())m.ready=false;broadcastTeam(team);return;
     }
     if(msg.type==="join_team"){
       const code=safeText(msg.code,8).toUpperCase();
       const team=teams.get(code);
       if(!team)return send(ws,{type:"error",message:"没有找到这个队伍"});
+      if(team.match)return send(ws,{type:"error",message:"战斗进行中"});
       if(team.members.size>=8)return send(ws,{type:"error",message:"队伍已经满员"});
       leaveTeam(client);
       team.members.set(client.id,{id:client.id,name:client.name,ready:false,ws});
@@ -612,6 +615,13 @@ wss.on("connection",(ws)=>{
     }
     if(msg.type==="leave_team"){
       leaveTeam(client);send(ws,{type:"left_team"});return;
+    }
+    if(msg.type==="team_settings"){
+      const team=requireTeam(client,ws);if(!team||team.hostId!==client.id||team.match)return;
+      const mode=String(msg.mode),map=Number(msg.map);
+      if(!["story","survival","bossrush"].includes(mode)||!Number.isInteger(map)||map<0||map>3)return;
+      if(team.mode!==mode||team.map!==map){team.mode=mode;team.map=map;for(const m of team.members.values())m.ready=false;}
+      broadcastTeam(team);return;
     }
     if(msg.type==="ready"){
       const team=requireTeam(client,ws);if(!team)return;
@@ -633,13 +643,13 @@ wss.on("connection",(ws)=>{
     if(msg.type==="start_game"){
       const team=requireTeam(client,ws);if(!team)return;
       if(team.hostId!==client.id)return send(ws,{type:"error",message:"只有房主可以开始"});
-      const notReady=[...team.members.values()].filter(m=>m.id!==team.hostId&&!m.ready);
+      const notReady=[...team.members.values()].filter(m=>!m.ready);
       if(notReady.length)return send(ws,{type:"error",message:"还有队员没有准备"});
-      team.mode=safeText(msg.mode,30)||"story";
+      if(team.match)return send(ws,{type:"error",message:"战斗已经开始"});
       if(!["story","survival","bossrush"].includes(team.mode))return send(ws,{type:"error",message:"该模式尚未支持共享战场，请选择主线、生存或首领挑战"});
       if(team.mode==="story"&&team.members.size>4)return send(ws,{type:"error",message:"主线最多4人，请选择8人生存或首领挑战"});
       team.match=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
-      for(const member of team.members.values())send(member.ws,{type:"game_start",mode:team.mode,match:team.match,team:publicTeam(team)});
+      for(const member of team.members.values())send(member.ws,{type:"game_start",mode:team.mode,map:team.map||0,match:team.match,team:publicTeam(team)});
       return;
     }
   });
