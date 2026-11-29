@@ -92,47 +92,37 @@
     });
   }
 
-  function makeTankMesh(color, scale = 1) {
-    const group = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({ color: colorValue(color), roughness: 0.72, metalness: 0.18 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x20262a, roughness: 0.86 });
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0x3b4348, roughness: 0.55, metalness: 0.45 });
-
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.34, 0.88), bodyMat);
-    body.position.y = 0.30;
-    group.add(body);
-
-    const trackGeo = new THREE.BoxGeometry(0.16, 0.25, 0.94);
-    const leftTrack = new THREE.Mesh(trackGeo, darkMat);
-    leftTrack.position.set(-0.43, 0.22, 0);
-    group.add(leftTrack);
-    const rightTrack = leftTrack.clone();
-    rightTrack.position.x = 0.43;
-    group.add(rightTrack);
-
-    const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.29, 0.18, 16), steelMat);
-    turret.position.y = 0.55;
-    group.add(turret);
-
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.68, 10), steelMat);
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, 0.58, -0.43);
-    group.add(barrel);
-
-    const armorMat=bodyMat;armorMat.metalness=.65;armorMat.roughness=.32;
-    const trim=new THREE.MeshStandardMaterial({color:0x8e9da4,metalness:.7,roughness:.32});
+  // Bevelled, layered stylised armoured vehicles; hull remains child zero for skin updates.
+  function makeTankMesh(color, scale = 1, kind = "normal") {
+    const group=new THREE.Group(), heavy=["armor","titan","boss"].includes(kind), scout=["fast","flight"].includes(kind), energy=["evolution","omni","phantom","assimilate"].includes(kind);
+    const tone=colorValue(color),bodyMat=new THREE.MeshStandardMaterial({color:tone,roughness:.48,metalness:.38}),edgeMat=new THREE.MeshStandardMaterial({color:tone.clone().multiplyScalar(.65),roughness:.55,metalness:.48}),steel=new THREE.MeshStandardMaterial({color:0x53616b,roughness:.42,metalness:.65}),rubber=new THREE.MeshStandardMaterial({color:0x20262a,roughness:.95}),light=new THREE.MeshStandardMaterial({color:energy?0x9aeaff:0xfaf1bf,emissive:energy?0x34c8ff:0xffd18a,emissiveIntensity:energy?1.6:.65});
+    const width=heavy?1.04:scout?.79:.91,length=heavy?1.18:scout?.98:1.08;
+    function mesh(geo,mat,x,y,z){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);group.add(m);return m;}
+    function panel(w,h,d,bevel,mat,x,y,z){const sh=new THREE.Shape(),a=w/2,b=d/2,c=Math.min(w,d)*.13;sh.moveTo(-a+c,-b);sh.lineTo(a-c,-b);sh.lineTo(a,-b+c);sh.lineTo(a,b-c);sh.lineTo(a-c,b);sh.lineTo(-a+c,b);sh.lineTo(-a,b-c);sh.lineTo(-a,-b+c);sh.closePath();const geo=new THREE.ExtrudeGeometry(sh,{depth:h,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelSegments:1,steps:1,curveSegments:1});geo.rotateX(-Math.PI/2);geo.translate(0,-h/2,0);return mesh(geo,mat,x,y,z);}
+    panel(width*.79,.25,length*.87,.035,bodyMat,0,.30,0);
+    panel(width*.74,.10,length*.73,.023,edgeMat,0,.48,.025);
+    const glacis=mesh(new THREE.BoxGeometry(width*.69,.13,.25),bodyMat,0,.39,-length*.36);glacis.rotation.x=-.30;
     for(const side of [-1,1]){
-      const skirt=new THREE.Mesh(new THREE.BoxGeometry(.13,.20,.96),armorMat);skirt.position.set(side*.49,.38,0);group.add(skirt);
-      for(let i=0;i<6;i++){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.07,12),trim);wheel.rotation.z=Math.PI/2;wheel.position.set(side*.52,.19,-.36+i*.145);group.add(wheel);}
-      for(let i=0;i<8;i++){const tread=new THREE.Mesh(new THREE.BoxGeometry(.18,.035,.065),steelMat);tread.position.set(side*.43,.36,-.42+i*.12);group.add(tread);}
-      const lamp=new THREE.Mesh(new THREE.BoxGeometry(.11,.08,.035),new THREE.MeshStandardMaterial({color:0xe5f6ff,emissive:0x92d8ff,emissiveIntensity:.7}));lamp.position.set(side*.24,.37,-.46);group.add(lamp);
+      const x=side*width*.47;
+      panel(.21,.22,length,.045,rubber,x,.18,0);
+      for(let i=0;i<5;i++){const wheel=mesh(new THREE.CylinderGeometry(.112,.112,.08,12),steel,x+side*.105,.18,(i-2)*length*.18);wheel.rotation.z=Math.PI/2;const hub=mesh(new THREE.CylinderGeometry(.045,.045,.09,10),edgeMat,x+side*.14,.18,(i-2)*length*.18);hub.rotation.z=Math.PI/2;}
+      for(let i=0;i<7;i++)mesh(new THREE.BoxGeometry(.21,.03,.068),steel,x,.327,(i-3)*length*.135);
+      for(let i=0;i<3;i++)panel(.105,.13,length*.29,.015,bodyMat,side*width*.48,.40,(i-1)*length*.31);
+      mesh(new THREE.BoxGeometry(.105,.06,.045),light,side*width*.25,.39,-length*.465);
+      mesh(new THREE.BoxGeometry(.09,.045,.045),new THREE.MeshStandardMaterial({color:0xc34c31,emissive:0x73190d,emissiveIntensity:.5}),side*width*.25,.37,length*.46);
     }
-    const cap=new THREE.Mesh(new THREE.BoxGeometry(.41,.12,.43),armorMat);cap.position.y=.65;group.add(cap);
-    const muzzle=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,.16,12),trim);muzzle.rotation.x=Math.PI/2;muzzle.position.set(0,.58,-.79);group.add(muzzle);
-    const antenna=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.42,6),darkMat);antenna.position.set(.25,.78,.24);group.add(antenna);
-    group.scale.setScalar(scale);
-    setMeshShadow(group);
-    return group;
+    const tw=heavy?.64:scout?.40:.53,td=heavy?.66:.51;
+    panel(tw,.22,td,.045,bodyMat,0,.65,.015);
+    panel(tw*.70,.055,td*.68,.014,edgeMat,0,.81,.05);
+    const mantlet=mesh(new THREE.BoxGeometry(tw*.48,.14,.15),steel,0,.64,-td*.51);
+    const barrels=kind==="omni"?[-.105,.105]:[0];
+    for(const x of barrels){const len=heavy?.86:scout?.54:.73,barrel=mesh(new THREE.CylinderGeometry(heavy?.062:.043,heavy?.082:.055,len,12),steel,x,.65,-td*.50-len*.48);barrel.rotation.x=Math.PI/2;const tip=mesh(new THREE.CylinderGeometry(.085,.073,.13,12),edgeMat,x,.65,-td*.50-len);tip.rotation.x=Math.PI/2;const bore=mesh(new THREE.CircleGeometry(.042,12),rubber,x,.65,-td*.50-len-.066);bore.rotation.y=Math.PI;}
+    mesh(new THREE.CylinderGeometry(.093,.10,.046,12),steel,tw*.25,.875,.10);
+    for(let i=0;i<4;i++)mesh(new THREE.BoxGeometry(.22,.025,.034),steel,0,.51,.28+i*.045);
+    mesh(new THREE.CylinderGeometry(.011,.015,.34,8),steel,-tw*.35,.84,.20);
+    if(energy){for(const side of [-1,1]){mesh(new THREE.BoxGeometry(.035,.065,td*.72),light,side*tw*.51,.68,.02);mesh(new THREE.BoxGeometry(.06,.04,length*.67),light,side*width*.32,.53,.02);}}
+    if(heavy){for(const side of [-1,1])panel(.16,.11,.30,.02,edgeMat,side*tw*.55,.67,.15);}
+    group.scale.setScalar(scale);setMeshShadow(group);return group;
   }
 
   function makeHumanMesh(clothesColor = "#56c271") {
@@ -184,7 +174,7 @@
     try{renderer=makeRenderer(host,"v2-arena-canvas");}catch(e){host.remove();throw e;}
     renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.domElement.style.cssText="width:100%;height:100%;display:block;touch-action:none";fallback.style.display="none";
     const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(43,1,.1,90);
-    camera.position.set(0,22,13);camera.lookAt(0,0,0);addLights(scene);
+    camera.position.set(11,23,18);camera.lookAt(0,0,0);addLights(scene);renderer.toneMappingExposure=1.04;
     const landscape=new THREE.Group(),dynamic=new THREE.Group();scene.add(landscape,dynamic);
     const tanks=new Map(),walls=new Map(),shots=new Map(),drops=new Map();let currentTheme=-1,currentStage=-1;
     const mat=(c,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:.65,metalness:metal});
@@ -200,12 +190,35 @@
       if(theme===1){for(let i=0;i<14;i++){const a=i*Math.PI/7,m=new THREE.Mesh(new THREE.SphereGeometry(1.3,12,8),mat(0xd0ae78));m.scale.set(1.1,.35,.8);m.position.set(Math.cos(a)*8,0,Math.sin(a)*8);landscape.add(m);}}
       if(theme===2){for(let i=0;i<16;i++){const a=i*Math.PI/8,x=Math.cos(a)*7.5,z=Math.sin(a)*7.5;box(landscape,x,.3,z,.12,.6,.12,0x695747);for(let j=0;j<3;j++){const m=new THREE.Mesh(new THREE.ConeGeometry(.55-j*.13,.8,9),mat(j%2?0xe5f3ff:0x547b71));m.position.set(x,.7+j*.4,z);landscape.add(m);}}}
       if(theme===3){for(let i=0;i<5;i++)for(const sign of [-1,1]){box(landscape,sign*7.4,.65,-5+i*2.5,1.3,1.3,1.8,0x384e43);box(landscape,sign*7.4,1.35,-5+i*2.5,1.5,.1,2,0x87948a);}const radar=new THREE.Mesh(new THREE.SphereGeometry(.7,20,12,0,Math.PI*2,0,Math.PI/2),mat(0xc6d9d7,.4));radar.rotation.z=.7;radar.position.set(0,2,-7.7);landscape.add(radar);}
-      box(landscape,0,.23,6,.9,.45,.9,0xc9ab55);
+      // Detailed diorama props outside the playable collision area.
+      function cylinder(x,y,z,r,h,c){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,16),mat(c));m.position.set(x,y,z);m.castShadow=true;landscape.add(m);return m;}
+      function rock(x,z,r,c){const m=new THREE.Mesh(new THREE.DodecahedronGeometry(r,0),mat(c));m.position.set(x,r*.35,z);m.scale.y=.65;m.rotation.y=x;landscape.add(m);}
+      if(theme===0){
+        for(let j=0;j<5;j++){const z=-5+j*2.5;box(landscape,-6.12,.045,z,.42,.085,1.8,0xb9bec1);box(landscape,6.12,.045,z,.42,.085,1.8,0xb9bec1);for(const side of [-1,1]){cylinder(side*6.34,.61,z,.035,1.2,0x4c5b65);box(landscape,side*6.22,1.18,z,.32,.065,.15,0xf3e4b6);}}
+        for(let i=0;i<7;i++){const x=-5.8+i*1.9;box(landscape,x,.08,0, .12,.025,.56,0xe3e3d6);box(landscape,x,.08, .72,.12,.025,.56,0xe3e3d6);}
+        for(let i=0;i<9;i++)rock(-6.9+i*.22,-6.7,.14+(i%3)*.06,0x989c9b);
+      }else if(theme===1){
+        for(let i=0;i<18;i++){const a=i*2.4;rock(Math.cos(a)*7.0,Math.sin(a)*7.0,.18+(i%4)*.12,0x9c7957);}
+        for(const x of [-7.25,7.25]){box(landscape,x,.49,-3,1.1,.98,1.2,0xb89a73);box(landscape,x,1.03,-3,1.2,.15,1.3,0x95774e);box(landscape,x,.55,-2.39,.39,.52,.035,0x4c514c);}
+        for(let i=0;i<13;i++){const x=-5.6+i*.86,z=-6.27;box(landscape,x,.03,z,.42,.016,.026,0xa8875a);}
+      }else if(theme===2){
+        for(let i=0;i<12;i++){const a=i*2.399;rock(Math.cos(a)*6.9,Math.sin(a)*6.9,.26+(i%3)*.11,0xf3f7fa);}
+        for(let i=0;i<5;i++){const x=-4.8+i*2.4;const ice=box(landscape,x,.018,-5.7,.95,.028,.62,0x9dcbdc);ice.rotation.y=i*.42;}
+        for(const x of [-7.1,7.1]){box(landscape,x,.48,2.8,1,.96,1.25,0x61788b);const roof=box(landscape,x,1.05,2.8,1.24,.19,1.48,0xf4faff);roof.rotation.z=.06;}
+      }else{
+        for(const x of [-6.8,6.8]){for(let i=0;i<9;i++){const z=-6+i*1.45;cylinder(x,.34,z,.035,.68,0x83908c);if(i<8)box(landscape,x,.46,z+.72,.045,.07,1.45,0x95a09a);}}
+        for(let i=0;i<5;i++){box(landscape,-4+i*2,.024,-5.8,.85,.02,.09,0xe9c269);}
+        for(const x of [-7.2,7.2]){cylinder(x,.55,5.7,.40,1.1,0x879d93);cylinder(x,1.12,5.7,.45,.10,0xb6c0b7);}
+        const pad=box(landscape,0,.045,-6.05,1.7,.035,.65,0x3e4b44);box(landscape,-.22,.07,-6.05,.085,.018,.46,0xf3dc82);box(landscape,.22,.07,-6.05,.085,.018,.46,0xf3dc82);box(landscape,0,.07,-6.05,.45,.018,.08,0xf3dc82);
+      }
+      box(landscape,0,.23,6,.9,.45,.9,0x687278);
+      box(landscape,0,.49,6,.66,.10,.66,0xd7b85e);
+      for(const x of [-.32,.32])box(landscape,x,.66,6,.10,.30,.10,0xe1cf93);
     }
     function syncMap(store,rows,key,create,move){const live=new Set();for(const row of rows){const id=key(row);live.add(id);let m=store.get(id);if(!m){m=create(row);dynamic.add(m);store.set(id,m);}move(m,row);}for(const [id,m] of store)if(!live.has(id)){dispose(m);store.delete(id);}}
     function render(w){if(currentTheme!==w.theme||currentStage!==w.stage){currentTheme=w.theme;currentStage=w.stage;decor(w.theme);for(const m of walls.values())dispose(m);walls.clear();}
-      syncMap(walls,w.walls.filter(a=>a.hp>0),a=>a.x+":"+a.y,a=>{const g=new THREE.Group(),c=[0x9ba8b3,0xb9905f,0xe3eef5,0x52675d][w.theme],h=w.theme===0?1.15:w.theme===3?.85:.55;box(g,0,h/2,0,.8,h,.8,c);box(g,0,h+.025,0,.85,.05,.85,0xd0d6d4);return g;},(m,a)=>{const [x,z]=pos(a.x+a.w/2,a.y+a.h/2);m.position.set(x,0,z);});
-      syncMap(tanks,[...w.players,...w.enemies].filter(p=>p.hp>0),p=>p.id,p=>{const m=makeTankMesh(p.color||(p.boss?"#e09a46":"#b94e43"),p.boss?1.25:p.tank==="armor"||p.tank==="titan"?1.12:p.tank==="fast"?.75:.9);return m;},(m,p)=>{const [x,z]=pos(p.x,p.y);m.position.set(x,.02,z);m.rotation.y=-p.dir*Math.PI/2;});
+      syncMap(walls,w.walls.filter(a=>a.hp>0),a=>a.x+":"+a.y,a=>{const g=new THREE.Group(),c=[0x9ba8b3,0xb9905f,0xe3eef5,0x52675d][w.theme],h=w.theme===0?1.15:w.theme===3?.85:.55;box(g,0,h/2,0,.8,h,.8,c);box(g,0,h+.025,0,.85,.05,.85,w.theme===2?0xf6faff:0xb3bfc0);if(w.theme===0){for(const y of [.30,.60,.90])for(const x of [-.22,.22])box(g,x,y,.405,.18,.14,.015,0x3d5569);}else if(w.theme===1){for(let y=.13;y<h;y+=.16)box(g,0,y,.409,.76,.025,.015,0x907149);}else if(w.theme===3){for(const x of [-.25,.25])box(g,x,h*.45,.41,.12,h*.70,.035,0x9eaa9c);}return g;},(m,a)=>{const [x,z]=pos(a.x+a.w/2,a.y+a.h/2);m.position.set(x,0,z);});
+      syncMap(tanks,[...w.players,...w.enemies].filter(p=>p.hp>0),p=>p.id,p=>{const m=makeTankMesh(p.color||(p.boss?"#e09a46":"#b94e43"),p.boss?1.25:p.tank==="armor"||p.tank==="titan"?1.12:p.tank==="fast"?.75:.9,p.boss?"boss":p.tank||"normal");return m;},(m,p)=>{const [x,z]=pos(p.x,p.y);m.position.set(x,.02,z);m.rotation.y=-p.dir*Math.PI/2;});
       syncMap(drops,w.items,(a)=>a.x+":"+a.y+":"+a.type,a=>new THREE.Mesh(new THREE.OctahedronGeometry(.19),mat(({repair:0x8be8a7,shield:0x6edbff,boost:0xffca4a,base:0xf2f2e5})[a.type]||0xffd359,.3)),(m,a)=>{const [x,z]=pos(a.x,a.y);m.position.set(x,.45,z);m.rotation.y=performance.now()/650;});
       // Shots are transient; pool by slot instead of allocating each frame.
       syncMap(shots,w.shots.map((a,i)=>({...a,slot:i})),a=>a.slot,a=>new THREE.Mesh(new THREE.SphereGeometry(.065,8,6),new THREE.MeshBasicMaterial({color:0xffde8b})),(m,a)=>{const [x,z]=pos(a.x,a.y);m.position.set(x,.56,z);m.material.color.set(a.enemy?0xff704b:0xfff1ab);});
@@ -371,7 +384,7 @@
   function syncMainDynamics() {
     if (player && player.alive) {
       if (!playerMesh) {
-        playerMesh = makeTankMesh(player.color || "#f1c40f");
+        playerMesh = makeTankMesh(player.color || "#f1c40f",1,player.playerClass||"normal");
         dynamicGroup.add(playerMesh);
       }
       syncTankMesh(playerMesh, player, true);
@@ -1258,7 +1271,7 @@
       : (PLAYER_TANK_CLASSES[islandWorldTankType]?.color || "#ffd23f");
 
     if (!islandTankMesh) {
-      islandTankMesh = makeTankMesh(tankColor, 0.82);
+      islandTankMesh = makeTankMesh(tankColor, 0.82,islandWorldTankType);
       islandScene.add(islandTankMesh);
     }
     islandTankMesh.children.forEach((child, idx) => {
