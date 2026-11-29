@@ -9,7 +9,6 @@ const TANK_SHOP_PRICES = {
   weaken: 400,
   flight: 500,
   evolution: 600,
-  dahu: 1000,
 };
 
 const TANK_SHOP_TANK_COIN_PRICES = {
@@ -90,7 +89,7 @@ function saveIslandData() {
 }
 
 function isTankUnlocked(type) {
-  return !!islandData.unlocked[type];
+  return !!PLAYER_TANK_CLASSES[type] && !!islandData.unlocked[type];
 }
 
 // 立即保存一次性赠送结果，防止刷新重复领取。
