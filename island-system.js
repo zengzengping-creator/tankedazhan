@@ -72,14 +72,7 @@ function loadIslandData() {
 let islandData = loadIslandData();
 let islandOpen = false;
 
-// 创作者一次性赠送：当前存档首次加载新版时获得100万普通坦克币。
-const CREATOR_TANK_COIN_GIFT = 1000000;
-const CREATOR_TANK_COIN_GIFT_FLAG = "creatorTankCoinGift1000000_v1";
-if (!islandData[CREATOR_TANK_COIN_GIFT_FLAG]) {
-  islandData.tankCoins = Math.max(0, Math.floor(islandData.tankCoins || 0)) + CREATOR_TANK_COIN_GIFT;
-  islandData[CREATOR_TANK_COIN_GIFT_FLAG] = true;
-}
-
+// No global creator gift: only a verified owner may receive a targeted grant.
 function saveIslandData() {
   try {
     localStorage.setItem(TANK_ISLAND_STORAGE_KEY, JSON.stringify(islandData));
