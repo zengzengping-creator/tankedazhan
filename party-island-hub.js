@@ -89,6 +89,7 @@ function ensurePartyCommandDock() {
   dock.id = "party-command-dock";
   dock.className = "party-command-dock hidden";
   dock.innerHTML = `
+    <button data-party-command="profile">👤<span>主页</span></button>
     <button data-party-command="chat">💬<span>聊天</span></button>
     <button data-party-command="team">👥<span>组队</span></button>
     <button data-party-command="modes">🎮<span>模式选择</span></button>
@@ -247,11 +248,11 @@ function renderPartyTeam(title, body) {
 
   const saveSettings = async () => {
     const url=body.querySelector("#party-server-url")?.value.trim()||"";
-    const name=body.querySelector("#party-player-name")?.value.trim()||"";
+    const name=body.querySelector("#party-player-name")?.value.trim()|| (player.nameRegistered===true?player.name:"");
     if(!name){metaToast("游客不可组队，请先填写唯一玩家名字");return false;}
     if(typeof setCommunityServerUrl==="function")setCommunityServerUrl(url);
     try{
-      if(typeof setCommunityPlayerName==="function")await setCommunityPlayerName(name);
+      if(typeof setCommunityPlayerName==="function"&&(player.nameRegistered!==true||name!==player.name||url!==serverUrl))await setCommunityPlayerName(name);
       if(typeof ensureTeamConnection==="function")await ensureTeamConnection();
       metaToast("🌐 组队服务器已连接");
       renderPartyTeam(title,body);
