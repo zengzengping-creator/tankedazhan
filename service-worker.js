@@ -1,4 +1,4 @@
-const CACHE_NAME = "tank-party-v46";
+const CACHE_NAME = "tank-party-v47";
 const CORE = [
   "./",
   "./index.html",
@@ -10,6 +10,7 @@ const CORE = [
   "./island-games.js",
   "./island-life.js",
   "./community-server.js",
+  "./meta-hub.js",
   "./community-mods.js",
   "./party-island-hub.js",
   "./party-special-modes.js",
