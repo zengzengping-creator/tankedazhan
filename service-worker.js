@@ -1,4 +1,4 @@
-const CACHE_NAME = "tank-party-v47";
+const CACHE_NAME = "tank-party-v48";
 const CORE = [
   "./",
   "./index.html",
