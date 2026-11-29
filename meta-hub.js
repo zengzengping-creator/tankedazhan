@@ -303,16 +303,40 @@ function openMetaPanel(type) {
 }
 
 function renderProfile(title, body) {
-  title.textContent = "👤 我的头像";
-  const tankName = PLAYER_TANK_CLASSES[selectedPlayerTank]?.name || "普通坦克";
-  body.innerHTML = `
+  title.textContent = "👤 个人主页";
+  const p=getCommunityPlayer();
+  const esc=escapeRechargeHtml;
+  const tanks=Object.entries(PLAYER_TANK_CLASSES).filter(([id])=>isTankUnlocked(id));
+  const power=c=>Math.round((Number(c.maxHp)||0)*20+(Number(c.damage)||1)*35+(Number(c.speed)||0)*15+600/(Number(c.shotCooldown)||60));
+  tanks.sort((a,b)=>power(b[1])-power(a[1]));
+  const best=tanks[0]?.[1];
+  const supplies=(typeof ISLAND_TANK_FOOD!=="undefined"?ISLAND_TANK_FOOD:[]).filter(i=>Number(islandData.supplies?.[i.id])>0);
+  const skins=(typeof ISLAND_SKINS!=="undefined"?ISLAND_SKINS:[]).filter(i=>islandData.skins?.[i.id]);
+  body.innerHTML=`
     <div class="meta-profile-card">
       <div class="meta-profile-avatar">👤</div>
-      <b>坦克指挥官</b>
-      <small>当前坦克：${tankName}</small>
-      <small>金币：${islandData?.coins || 0}</small>
-      <small>赛季经验：${metaData.seasonXp}</small>
-    </div>`;
+      <b>${esc(p.nameRegistered?p.name:"游客（未取名）")}</b>
+      <small>玩家编号：<span style="overflow-wrap:anywhere">${esc(p.id)}</span></small>
+      <small id="profile-entry-rank">入服序号：尚未取得</small>
+      <small>当前坦克：${esc(PLAYER_TANK_CLASSES[selectedPlayerTank]?.name||"普通坦克")}</small>
+      <small>赛季经验：${Number(metaData.seasonXp)||0}</small>
+      <button id="profile-team">👥 ${p.nameRegistered?"直接组队":"注册名字后组队"}</button>
+    </div>
+    <div class="meta-recharge-rate"><b>🏆 最强坦克（基础属性评分）</b><small>${best?esc(best.name)+" · 战力 "+power(best):"暂无"}</small></div>
+    <h4>我的坦克（${tanks.length}）</h4>
+    <div class="player-tank-manual-grid">${tanks.map(([id,c])=>`<div class="player-tank-manual-card"><i style="background:${esc(c.color||"#708090")}">${esc(c.mark||"坦")}</i><span><b>${esc(c.name)}${id===selectedPlayerTank?" · 当前":""}</b><small>生命 ${c.maxHp} · 伤害 ${c.damage||1} · 战力 ${power(c)}</small></span></div>`).join("")}</div>
+    <h4>我的道具（${supplies.length}种）</h4>
+    <div class="party-bag-grid">${supplies.map(i=>`<div><b>${esc(i.icon||"")} ${esc(i.name)}</b><small> ×${Number(islandData.supplies[i.id])}</small></div>`).join("")||"<small>暂无道具</small>"}</div>
+    <h4>我的坦克皮肤（${skins.length}）</h4>
+    <div class="party-bag-grid">${skins.map(i=>`<div><i style="background:${esc(i.color||"#708090")}"></i><b>${esc(i.name)}</b><small> ${esc(i.rarity||"")}${islandData.equippedSkin===i.id?" · 已装备":""}</small></div>`).join("")||"<small>暂无皮肤</small>"}</div>
+    <h4>我的资产</h4><div class="meta-list">${[["金币","coins"],["坦克币","tankCoins"],["中级坦克币","midTankCoins"],["高级坦克币","highTankCoins"],["终极坦克币","ultimateTankCoins"]].map(([label,key])=>`<div class="meta-row"><b>${label}</b><span>${Number(islandData[key])||0}</span></div>`).join("")}</div>`;
+  body.querySelector("#profile-team").onclick=()=>openMetaPanel("team");
+  if(getCommunityServerUrl()){
+    const label=body.querySelector("#profile-entry-rank");
+    communityFetch("/api/event/server-milestone/enter",{method:"POST",body:JSON.stringify({playerId:p.id,playerName:p.nameRegistered?p.name:"游客"})}).then(data=>{
+      if(label.isConnected&&data.event?.registrationRank)label.textContent="入服序号：第 "+data.event.registrationRank+" 名";
+    }).catch(()=>{if(label.isConnected)label.textContent="入服序号：服务器暂不可用";});
+  }
 }
 
 function renderSeason(title, body) {
