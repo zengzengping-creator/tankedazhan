@@ -262,6 +262,37 @@ function serverEventStatus(playerId=""){
 }
 loadServerEventState();
 
+const PLAYER_NAMES_FILE=process.env.PLAYER_NAMES_FILE||path.join(__dirname,"data","player-names.json");
+function normalizedPlayerName(value){return String(value??"").normalize("NFKC").trim().replace(/\s+/gu," ").toLowerCase();}
+let registeredNames=[];
+let nameRegistryReady=true;
+try{
+  const rows=JSON.parse(fs.readFileSync(PLAYER_NAMES_FILE,"utf8"));
+  if(!Array.isArray(rows))throw new Error("Invalid name registry");
+  registeredNames=rows;
+}catch(err){if(err.code!=="ENOENT"){nameRegistryReady=false;console.error("Name registry unavailable:",err.message);}}
+app.post("/api/players/name",(req,res)=>{
+  if(!nameRegistryReady)return res.status(503).json({error:"昵称服务暂不可用"});
+  const playerId=safeText(req.body?.playerId,100);
+  const name=String(req.body?.name??"").normalize("NFKC").trim().replace(/\s+/gu," ");
+  if(!playerId||!name||name.length>18||/[\p{Cc}\p{Cf}]/u.test(name))return res.status(400).json({error:"请输入1至18个有效字符"});
+  const key=normalizedPlayerName(name);
+  if(registeredNames.some(p=>p.playerId!==playerId&&p.key===key)||
+    serverEventState.entrants.some(p=>p.playerId!==playerId&&normalizedPlayerName(p.playerName)===key&&!registeredNames.some(n=>n.playerId===p.playerId)))
+    return res.status(409).json({error:"该名字已被其他玩家使用，请重新选择"});
+  const next=registeredNames.filter(p=>p.playerId!==playerId);
+  next.push({playerId,name,key});
+  try{
+    fs.mkdirSync(path.dirname(PLAYER_NAMES_FILE),{recursive:true});
+    const temp=PLAYER_NAMES_FILE+".tmp";
+    fs.writeFileSync(temp,JSON.stringify(next,null,2));
+    fs.renameSync(temp,PLAYER_NAMES_FILE);
+  }catch(err){return res.status(503).json({error:"昵称保存失败，请稍后重试"});}
+  registeredNames=next;
+  res.json({ok:true,name});
+});
+
+
 app.get("/api/event/server-milestone",(req,res)=>{
   const playerId=safeText(req.query.playerId,100);
   res.json({event:serverEventStatus(playerId)});
@@ -550,7 +581,9 @@ wss.on("connection",(ws)=>{
     try{msg=JSON.parse(String(buf));}catch(_){return;}
     if(msg.type==="hello"){
       client.id=safeText(msg.playerId,80)||("p-"+Math.random().toString(36).slice(2));
-      client.name=safeText(msg.name,18)||"车长";
+      const registered=registeredNames.find(p=>p.playerId===client.id);
+      if(!registered){client.id="";send(ws,{type:"error",message:"请先注册唯一昵称"});return;}
+      client.name=registered.name;
       clients.set(client.id,client);
       send(ws,{type:"hello_ack",playerId:client.id});
       return;
