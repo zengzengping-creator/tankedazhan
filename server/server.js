@@ -37,7 +37,8 @@ const VIP_DAY_MS = 24*60*60*1000;
 
 const SERVER_EVENT_CONFIG = {
   id:"players-1000-v1",
-  targetPlayers:1000,
+  targetPlayers:100,
+  maxEligiblePlayers:100,
   reward:{
     allSkins:true,
     tankCoins:100000,
@@ -245,9 +246,14 @@ function saveServerEventState(){
 }
 function serverEventStatus(playerId=""){
   const count=serverEventState.entrants.length;
+  const index=playerId?serverEventState.entrants.findIndex(x=>x.playerId===playerId):-1;
+  const eligible=index>=0&&index<SERVER_EVENT_CONFIG.maxEligiblePlayers;
   return {
     id:SERVER_EVENT_CONFIG.id,
     targetPlayers:SERVER_EVENT_CONFIG.targetPlayers,
+    maxEligiblePlayers:SERVER_EVENT_CONFIG.maxEligiblePlayers,
+    registrationRank:index>=0?index+1:null,
+    eligible,
     entrants:count,
     unlocked:count>=SERVER_EVENT_CONFIG.targetPlayers,
     claimed:!!playerId&&serverEventState.claims.some(x=>x.playerId===playerId),
@@ -276,11 +282,12 @@ app.post("/api/event/server-milestone/claim",(req,res)=>{
   const playerId=safeText(req.body?.playerId,100);
   if(!playerId)return res.status(400).json({error:"缺少玩家ID"});
   const status=serverEventStatus(playerId);
-  if(!status.unlocked)return res.status(403).json({error:"全服人数还没有达到1000人"});
+  if(!status.unlocked)return res.status(403).json({error:"全服人数还没有达到100人"});
   if(status.claimed)return res.status(409).json({error:"该活动奖励已经领取"});
   if(!serverEventState.entrants.some(x=>x.playerId===playerId)){
     return res.status(403).json({error:"请先进入游戏登记活动资格"});
   }
+  if(!status.eligible)return res.status(403).json({error:"仅开服前100名登记玩家可领取奖励"});
   serverEventState.claims.push({playerId,claimedAt:new Date().toISOString()});
   saveServerEventState();
   res.json({ok:true,reward:SERVER_EVENT_CONFIG.reward,event:serverEventStatus(playerId)});
