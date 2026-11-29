@@ -119,6 +119,17 @@
     barrel.position.set(0, 0.58, -0.43);
     group.add(barrel);
 
+    const armorMat=new THREE.MeshStandardMaterial({color:colorValue(color),metalness:.65,roughness:.32});
+    const trim=new THREE.MeshStandardMaterial({color:0x8e9da4,metalness:.7,roughness:.32});
+    for(const side of [-1,1]){
+      const skirt=new THREE.Mesh(new THREE.BoxGeometry(.13,.20,.96),armorMat);skirt.position.set(side*.49,.38,0);group.add(skirt);
+      for(let i=0;i<6;i++){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.07,12),trim);wheel.rotation.z=Math.PI/2;wheel.position.set(side*.52,.19,-.36+i*.145);group.add(wheel);}
+      for(let i=0;i<8;i++){const tread=new THREE.Mesh(new THREE.BoxGeometry(.18,.035,.065),steelMat);tread.position.set(side*.43,.36,-.42+i*.12);group.add(tread);}
+      const lamp=new THREE.Mesh(new THREE.BoxGeometry(.11,.08,.035),new THREE.MeshStandardMaterial({color:0xe5f6ff,emissive:0x92d8ff,emissiveIntensity:.7}));lamp.position.set(side*.24,.37,-.46);group.add(lamp);
+    }
+    const cap=new THREE.Mesh(new THREE.BoxGeometry(.41,.12,.43),armorMat);cap.position.y=.65;group.add(cap);
+    const muzzle=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,.16,12),trim);muzzle.rotation.x=Math.PI/2;muzzle.position.set(0,.58,-.79);group.add(muzzle);
+    const antenna=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.42,6),darkMat);antenna.position.set(.25,.78,.24);group.add(antenna);
     group.scale.setScalar(scale);
     setMeshShadow(group);
     return group;
@@ -516,9 +527,11 @@
         new THREE.TorusGeometry(1.15, 0.08, 12, 40),
         new THREE.MeshStandardMaterial({ color: 0xf4c542, metalness: 0.55, roughness: 0.4 })
       );
-      rim.rotation.y = Math.PI / 2;
-      rim.position.y = 1.45;
-      group.add(rim);
+      const rotor=new THREE.Group();rotor.position.y=1.65;rotor.userData.wheelRotor=true;group.add(rotor);
+      rim.position.y=0;rotor.add(rim);
+      const hub=new THREE.Mesh(new THREE.SphereGeometry(.16,16,10),rim.material);rotor.add(hub);
+      for(let i=0;i<8;i++){const a=i*Math.PI/4;const spoke=new THREE.Mesh(new THREE.BoxGeometry(.035,1.15,.035),rim.material);spoke.position.set(Math.sin(a)*.575,Math.cos(a)*.575,0);spoke.rotation.z=-a;rotor.add(spoke);const cabin=new THREE.Group();cabin.position.set(Math.sin(a)*1.15,Math.cos(a)*1.15,0);cabin.userData.cabin=true;const seat=new THREE.Mesh(new THREE.BoxGeometry(.34,.25,.33),new THREE.MeshStandardMaterial({color:[0xf06d84,0x68d2e8,0xf3c65a,0x89d18c][i%4],metalness:.15,roughness:.4}));seat.position.y=-.13;cabin.add(seat);const roof=new THREE.Mesh(new THREE.BoxGeometry(.39,.06,.38),rim.material);roof.position.y=.09;cabin.add(roof);rotor.add(cabin);}
+      group.userData.rotor=rotor;
       const standMat = new THREE.MeshStandardMaterial({ color: 0x6b737b, metalness: 0.5, roughness: 0.55 });
       for (const x of [-0.5, 0.5]) {
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.10, 2.4, 0.10), standMat);
@@ -717,6 +730,7 @@
     return group;
   }
 
+  let islandFountain=null;
   function ensureIsland3D() {
     const worldScreen = document.getElementById("island-world-screen");
     if (!worldScreen) return false;
@@ -794,6 +808,10 @@
         islandScene.add(mesh);
       }
 
+      const plaza=ISLAND_WORLD_BUILDINGS.find(b=>b.id==="grandplaza")||ISLAND_WORLD_BUILDINGS.find(b=>b.id==="park");
+      if(plaza){islandFountain=new THREE.Group();const pos=islandCoord(plaza.x,plaza.y,0);islandFountain.position.set(pos.x,.23,pos.z);const basin=new THREE.Mesh(new THREE.CylinderGeometry(.93,1.02,.22,32),new THREE.MeshStandardMaterial({color:0xe4ddd0,roughness:.38}));islandFountain.add(basin);const water=new THREE.Mesh(new THREE.CylinderGeometry(.82,.82,.035,32),new THREE.MeshStandardMaterial({color:0x48bdd8,metalness:.25,roughness:.16}));water.position.y=.13;islandFountain.add(water);islandFountain.userData.drops=[];for(let i=0;i<40;i++){const d=new THREE.Mesh(new THREE.SphereGeometry(.035,6,5),new THREE.MeshStandardMaterial({color:0xb8efff,emissive:0x369dbb,emissiveIntensity:.45}));d.userData={phase:i/40,angle:i*2.399};islandFountain.add(d);islandFountain.userData.drops.push(d);}islandScene.add(islandFountain);}
+      const grassMat=new THREE.MeshStandardMaterial({color:0x327d42,roughness:.9}),trunkMat=new THREE.MeshStandardMaterial({color:0x76523c});
+      for(let i=0;i<24;i++){const a=i*Math.PI/12;const x=250+Math.cos(a)*205,y=300+Math.sin(a)*205;if(ISLAND_WORLD_BUILDINGS.some(b=>Math.hypot(b.x-x,b.y-y)<55))continue;const p=islandCoord(x,y,0),tree=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.08,.12,.65,8),trunkMat);trunk.position.y=.32;tree.add(trunk);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(.43,1),grassMat);crown.position.y=.85;tree.add(crown);tree.position.set(p.x,.22,p.z);islandScene.add(tree);}
       // 跑酷塔平台真实高度
       ISLAND_PARKOUR_PADS.forEach((pad, i) => {
         const p = islandCoord(pad.x, pad.y, 0);
@@ -1332,7 +1350,10 @@
 
       // 摩天轮真正3D旋转
       const wheel = islandScene.children.find((o) => o.userData?.buildingId === "wheel");
-      if (wheel) wheel.rotation.z += 0.0035;
+      if(wheel?.userData.rotor){const rotor=wheel.userData.rotor;rotor.rotation.z+=.006;for(const c of rotor.children)if(c.userData.cabin)c.rotation.z=-rotor.rotation.z;
+        if(globalThis.islandWheelRideUntil>performance.now()){const a=rotor.rotation.z;const p=new THREE.Vector3(-Math.sin(a)*1.15,1.65+Math.cos(a)*1.15,0);wheel.localToWorld(p);islandCameraSetup.controls.target.copy(p);islandCameraSetup.camera.position.set(p.x+3,p.y+1.4,p.z+4);}
+      }
+      if(islandFountain){const t=performance.now()/1000;for(const d of islandFountain.userData.drops){const phase=(t*(globalThis.islandFountainUntil>performance.now()?1.8:1)+d.userData.phase)%1;d.position.y=.25+Math.sin(phase*Math.PI)*1.3;d.position.x=Math.cos(d.userData.angle)*phase*.75;d.position.z=Math.sin(d.userData.angle)*phase*.75;}}
 
       // 游乐园动态设施。
       const funState=islandWorldState?.amusement;
