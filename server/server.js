@@ -551,7 +551,7 @@ function publicTeam(team){
     code:team.code,
     hostId:team.hostId,
     mode:team.mode,map:team.map||0,
-    members:[...team.members.values()].map(m=>({id:m.id,name:m.name,ready:m.ready,host:m.id===team.hostId}))
+    members:[...team.members.values()].map(m=>({id:m.id,name:m.name,ready:m.ready,tank:m.tank||"normal",weapon:m.weapon||"ap",upgrade:m.upgrade||0,host:m.id===team.hostId}))
   };
 }
 function broadcastTeam(team){
@@ -682,7 +682,7 @@ wss.on("connection",(ws)=>{
     }
     if(msg.type==="ready"){
       const team=requireTeam(client,ws);if(!team)return;
-      const member=team.members.get(client.id);if(member)member.ready=!!msg.ready;
+      const member=team.members.get(client.id);if(member&&!team.match){member.ready=msg.ready===true;member.tank=safeText(msg.tank,20)||"normal";member.weapon=["ap","laser","triangle","smoke","missile","flame"].includes(msg.weapon)?msg.weapon:"ap";member.upgrade=Math.max(0,Math.min(5,Math.floor(Number(msg.upgrade)||0)));}
       broadcastTeam(team);return;
     }
     if(msg.type==="coop_input"||msg.type==="coop_snapshot"){
