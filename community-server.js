@@ -41,6 +41,7 @@ function getCommunityPlayer(){
 
 async function setCommunityPlayerName(name){
   const p=getCommunityPlayer();
+  if(p.nameRegistered===true&&String(name).trim()!==p.name)throw new Error("昵称注册后不可修改");
   const data=await communityFetch("/api/players/name",{method:"POST",body:JSON.stringify({playerId:p.id,name})});
   p.name=data.name;
   p.nameRegistered=true;
@@ -195,7 +196,7 @@ function sendTeamMessage(payload){
 
 function ensureTeamConnection(){
   if(getCommunityPlayer().nameRegistered!==true)return Promise.reject(new Error("游客不可组队，请先注册唯一玩家名字"));
-  if(teamSocket&&teamSocket.readyState===WebSocket.OPEN)return Promise.resolve(true);
+  if(teamSocket&&teamSocket.readyState===WebSocket.OPEN&&teamConnected&&!teamPendingHello)return Promise.resolve(true);
   if(teamSocket&&teamSocket.readyState===WebSocket.CONNECTING){
     return new Promise((resolve,reject)=>{
       const timeout=setTimeout(()=>reject(new Error("服务器连接超时")),7000);
@@ -224,13 +225,11 @@ function ensureTeamConnection(){
 
     socket.onopen=()=>{
       if(teamSocket!==socket)return;
-      teamConnected=true;
+      teamConnected=false;
       const p=getCommunityPlayer();
       teamPendingHello=true;
       sendTeamMessage({type:"hello",playerId:p.id,name:p.name});
-      clearTimeout(timer);
-      if(!settled){settled=true;resolve(true);}
-      emitTeamEvent({type:"connected"});
+
     };
     socket.onmessage=(event)=>{
       if(teamSocket!==socket)return;
@@ -238,7 +237,8 @@ function ensureTeamConnection(){
       try{msg=JSON.parse(event.data);}catch(_){return;}
       if(msg.type==="team_state")teamState=msg.team||null;
       if(msg.type==="left_team")teamState=null;
-      if(msg.type==="hello_ack")teamPendingHello=false;
+      if(msg.type==="hello_ack"){teamPendingHello=false;teamConnected=true;clearTimeout(timer);if(!settled){settled=true;resolve(true);}emitTeamEvent({type:"connected"});}
+      if(msg.type==="error"&&teamPendingHello){teamPendingHello=false;clearTimeout(timer);if(!settled){settled=true;reject(new Error(msg.message));}socket.close();}
       emitTeamEvent(msg);
     };
     socket.onerror=()=>{
