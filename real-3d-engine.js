@@ -1184,10 +1184,19 @@
     }
   }
 
+  const remoteIslandMeshes=new Map();
+  let remoteClickBound=false;
+  function syncRemoteIslandPlayers(){
+    const people=globalThis.onlineIslandPeople?.()||[],live=new Set();
+    for(const p of people){live.add(p.id);let mesh=remoteIslandMeshes.get(p.id);if(!mesh){mesh=makeTankMesh("#58a9ec",0.82);mesh.userData.remotePlayerId=p.id;islandScene.add(mesh);remoteIslandMeshes.set(p.id,mesh);}const pos=islandCoord(p.x,p.y,0);mesh.position.set(pos.x,.22,pos.z);}
+    for(const [id,mesh] of remoteIslandMeshes)if(!live.has(id)){islandScene.remove(mesh);mesh.traverse(o=>{o.geometry?.dispose();if(o.material&&!Array.isArray(o.material))o.material.dispose();});remoteIslandMeshes.delete(id);}
+    if(!remoteClickBound&&islandRenderer){remoteClickBound=true;const el=islandRenderer.domElement;let down=null;el.addEventListener("pointerdown",e=>{down={x:e.clientX,y:e.clientY};});el.addEventListener("pointerup",e=>{if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>9)return;const r=el.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),islandCameraSetup.camera);const hits=ray.intersectObjects([...remoteIslandMeshes.values()],true);for(const h of hits){let o=h.object;while(o&&!o.userData?.remotePlayerId)o=o.parent;if(o){globalThis.showIslandPlayerCard?.(o.userData.remotePlayerId);break;}}});}
+  }
   function syncIsland3D() {
     if (!islandWorldActive || !islandWorldState) return;
     if (!ensureIsland3D()) return;
 
+    syncRemoteIslandPlayers();
     const s = islandWorldState;
     const tankColor = typeof activeIslandSkin === "function" && activeIslandSkin()
       ? activeIslandSkin().color
