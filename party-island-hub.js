@@ -210,7 +210,7 @@ function renderPartyTeam(title, body) {
       <div><b>统一服务器</b><span class="${connected?"online":"offline"}">${connected?"● 组队已连接":"● 未连接"}</span></div>
       <small class="party-server-scope">一个地址同时用于：👥组队 · 🧩模组 · 💎充值 · 👑VIP</small>
       <label>服务器地址<input id="party-server-url" placeholder="https://你的服务器地址" value="${escapePartyHtml(serverUrl)}"></label>
-      <label>玩家名字<input id="party-player-name" maxlength="18" placeholder="注册唯一昵称后才能组队" value="${escapePartyHtml(player.nameRegistered===true?player.name:"")}"></label>
+      <label>玩家名字<input id="party-player-name" maxlength="18" ${player.nameRegistered===true?"readonly":""} placeholder="请在个人主页注册唯一昵称" value="${escapePartyHtml(player.nameRegistered===true?player.name:"")}"></label>
       <div class="party-server-actions"><button id="party-server-save">保存并连接</button><button id="party-server-check">检查全部服务</button></div>
       <div id="party-server-health" class="party-server-health"></div>
     </div>
@@ -249,7 +249,7 @@ function renderPartyTeam(title, body) {
   const saveSettings = async () => {
     const url=body.querySelector("#party-server-url")?.value.trim()||"";
     const name=body.querySelector("#party-player-name")?.value.trim()|| (player.nameRegistered===true?player.name:"");
-    if(!name){metaToast("游客不可组队，请先填写唯一玩家名字");return false;}
+    if(player.nameRegistered!==true){metaToast("游客不可组队，请先在个人主页注册名字");openMetaPanel("profile");return false;}
     if(typeof setCommunityServerUrl==="function")setCommunityServerUrl(url);
     try{
       if(typeof setCommunityPlayerName==="function"&&(player.nameRegistered!==true||name!==player.name||url!==serverUrl))await setCommunityPlayerName(name);
@@ -497,7 +497,7 @@ function renderPartyModes(title, body) {
   body.innerHTML = `
     <div class="party-mode-hero">
       <b>选择玩法</b>
-      <small>从坦克岛直接进入各种模式 · 每个任务首通500金币，重复通关300金币。</small>
+      <small>从坦克岛直接进入各种模式 · 每个任务首通150金币，重复通关50金币。</small>
     </div>
     <div class="party-mode-grid">
       <button data-party-mode="story"><strong>💥</strong><b>经典闯关</b><small>主线坦克战斗</small></button>
