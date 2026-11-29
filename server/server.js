@@ -277,6 +277,8 @@ app.post("/api/players/name",(req,res)=>{
   const name=String(req.body?.name??"").normalize("NFKC").trim().replace(/\s+/gu," ");
   if(!playerId||!name||name.length>18||/[\p{Cc}\p{Cf}]/u.test(name))return res.status(400).json({error:"请输入1至18个有效字符"});
   const key=normalizedPlayerName(name);
+  const existing=registeredNames.find(p=>p.playerId===playerId);
+  if(existing){if(existing.name!==name)return res.status(409).json({error:"昵称注册后不可修改"});return res.json({ok:true,name:existing.name});}
   if(registeredNames.some(p=>p.playerId!==playerId&&p.key===key)||
     serverEventState.entrants.some(p=>p.playerId!==playerId&&normalizedPlayerName(p.playerName)===key&&!registeredNames.some(n=>n.playerId===p.playerId)))
     return res.status(409).json({error:"该名字已被其他玩家使用，请重新选择"});
