@@ -4,7 +4,24 @@
   const profile=getCommunityPlayer();
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch(_){}
-  if(saved[profile.id]===true&&profile.nameRegistered===true)return;
+  const rewardFlag="tutorialStarterReward_v1";
+  function grantTutorialReward(){
+    if(islandData[rewardFlag])return false;
+    const next={...islandData,[rewardFlag]:true,
+      tankCoins:(Number(islandData.tankCoins)||0)+20,
+      coins:(Number(islandData.coins)||0)+120,
+      highTankCoins:(Number(islandData.highTankCoins)||0)+2,
+      midTankCoins:(Number(islandData.midTankCoins)||0)+5};
+    localStorage.setItem(TANK_ISLAND_STORAGE_KEY,JSON.stringify(next));
+    Object.assign(islandData,next);
+    if(typeof refreshTankLockUI==="function")refreshTankLockUI();
+    if(typeof metaToast==="function")metaToast("新手奖励：20坦克币、120金币、2高级坦克币、5中级坦克币");
+    return true;
+  }
+  if(saved[profile.id]===true&&profile.nameRegistered===true){
+    try{grantTutorialReward();}catch(err){console.warn("Tutorial reward pending",err);}
+    return;
+  }
   const root=document.createElement("div");
   root.setAttribute("role","dialog");root.setAttribute("aria-modal","true");
   root.style.cssText="position:fixed;inset:0;z-index:2147483647;background:#101b25;color:#eef6fa;display:grid;place-items:center;padding:12px;overflow:auto;box-sizing:border-box;font:16px system-ui";
@@ -16,7 +33,7 @@
   let step=saved[profile.id]===true?2:0,x=50,y=90,dir=[1,0],shots=[],target=true,shield=0,frame=0,seen=new Set();
   const directions={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
   const labels={ArrowUp:"↑",ArrowDown:"↓",ArrowLeft:"←",ArrowRight:"→",Space:"开火",KeyQ:"护盾"};
-  function prompt(){hint.textContent=["1/3 移动训练：向四个方向各移动一次。","2/3 射击训练：对准右边的靶子并开火。","3/3 技能训练：按 Q 或护盾按钮。","训练完成！现在选择你的名字。"][step];}
+  function prompt(){hint.textContent=["1/3 移动训练：向四个方向各移动一次。","2/3 射击训练：对准右边的靶子并开火。","3/3 技能训练：按 Q 或护盾按钮。","训练完成！注册唯一昵称后领取20坦克币、120金币、2高级坦克币、5中级坦克币。"][step];}
   function advance(){step++;if(step===1){x=50;y=90;dir=[1,0];}if(step===3){controls.hidden=true;controls.style.display="none";form.hidden=false;canvas.hidden=true;form.querySelector("input").focus();}prompt();}
   function action(code){
     if(step>=3)return;
@@ -37,6 +54,6 @@
     if(shield>0){shield--;ctx.strokeStyle="#72e7ff";ctx.beginPath();ctx.arc(x,y,19,0,Math.PI*2);ctx.stroke();}
     frame=requestAnimationFrame(draw);
   }
-  form.addEventListener("submit",async e=>{e.preventDefault();const name=form.querySelector("input").value.trim();if(!name||name.length>18)return;const button=form.querySelector("button");if(button.disabled)return;button.disabled=true;try{await setCommunityPlayerName(name);saved[profile.id]=true;localStorage.setItem(key,JSON.stringify(saved));}catch(err){root.querySelector("#training-error").textContent=err.message||"昵称验证失败，请重试。";button.disabled=false;return;}cancelAnimationFrame(frame);window.removeEventListener("keydown",keydown,true);window.removeEventListener("keyup",keyup,true);if(gameRoot)gameRoot.inert=false;root.remove();});
+  form.addEventListener("submit",async e=>{e.preventDefault();const name=form.querySelector("input").value.trim();if(!name||name.length>18)return;const button=form.querySelector("button");if(button.disabled)return;button.disabled=true;try{await setCommunityPlayerName(name);grantTutorialReward();saved[profile.id]=true;localStorage.setItem(key,JSON.stringify(saved));}catch(err){root.querySelector("#training-error").textContent=err.message||"昵称验证失败，请重试。";button.disabled=false;return;}cancelAnimationFrame(frame);window.removeEventListener("keydown",keydown,true);window.removeEventListener("keyup",keyup,true);if(gameRoot)gameRoot.inert=false;root.remove();});
   if(saved[profile.id]===true)advance();else prompt();draw();
 })();
