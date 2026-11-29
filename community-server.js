@@ -270,6 +270,7 @@ function leaveOnlineTeam(){
 function setOnlineTeamReady(ready){
   sendTeamMessage({type:"ready",ready:!!ready});
 }
+function setOnlineTeamSettings(mode,map){sendTeamMessage({type:"team_settings",mode,map});}
 function startOnlineTeamGame(mode){
   sendTeamMessage({type:"start_game",mode:String(mode||"story")});
 }
