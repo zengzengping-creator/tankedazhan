@@ -1,6 +1,6 @@
 // 第6-10关与BOSS关扩展
-// 第6关BOSS：15滴血
-// 第10关最终BOSS：30滴血
+// 第6关BOSS：22滴血
+// 第10关最终BOSS：45滴血
 
 const EXTENDED_MAX_LEVEL_10 = 10;
 
@@ -9,7 +9,7 @@ ENEMY_TYPES.boss6 = {
   name: "第六关BOSS",
   color: "#f39c12",
   speed: 1.10,
-  hp: 15,
+  hp: 22,
   fireChance: 0.065,
   shotCooldown: 24,
   bulletSpeed: 6.4,
@@ -23,7 +23,7 @@ ENEMY_TYPES.boss10 = {
   name: "最终BOSS",
   color: "#8e44ad",
   speed: 1.35,
-  hp: 30,
+  hp: 45,
   fireChance: 0.090,
   shotCooldown: 14,
   bulletSpeed: 7.5,
@@ -189,8 +189,8 @@ nextLevelOrWin = function () {
 
   const nextLevel = level + 1;
   let warning = "";
-  if (nextLevel === 6) warning = "<br><b>⚠️ 下一关：15滴血 BOSS！</b>";
-  if (nextLevel === 10) warning = "<br><b>⚠️ 下一关：30滴血 最终BOSS！</b>";
+  if (nextLevel === 6) warning = "<br><b>⚠️ 下一关：22滴血 BOSS！</b>";
+  if (nextLevel === 10) warning = "<br><b>⚠️ 下一关：45滴血 最终BOSS！</b>";
 
   overlayText.innerHTML = `准备进入第 ${nextLevel} 关...${warning}<br>得分: <b>${score}</b>`;
   startBtn.textContent = "下一关";
