@@ -626,7 +626,7 @@ wss.on("connection",(ws)=>{
         for(const member of team.members.values())if(member.id!==client.id)send(member.ws,{type:"coop_snapshot",match:team.match,world:msg.world});
       }else{
         const host=team.members.get(team.hostId);
-        if(host)send(host.ws,{type:"coop_input",match:team.match,playerId:client.id,input:{dir:Number.isInteger(msg.input?.dir)&&msg.input.dir>=0&&msg.input.dir<=3?msg.input.dir:-1,fire:!!msg.input?.fire,skill:!!msg.input?.skill,tank:safeText(msg.input?.tank,20)}});
+        if(host)send(host.ws,{type:"coop_input",match:team.match,playerId:client.id,input:{dir:Number.isInteger(msg.input?.dir)&&msg.input.dir>=0&&msg.input.dir<=3?msg.input.dir:-1,fire:!!msg.input?.fire,skill:!!msg.input?.skill,tank:safeText(msg.input?.tank,20),weapon:safeText(msg.input?.weapon,20)}});
       }
       return;
     }
