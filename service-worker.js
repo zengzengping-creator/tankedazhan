@@ -1,4 +1,4 @@
-const CACHE_NAME = "tank-party-v48";
+const CACHE_NAME = "tank-party-v49";
 const CORE = [
   "./",
   "./index.html",
@@ -20,7 +20,8 @@ const CORE = [
   "./real-3d-engine.js",
   "./touch-controls.js",
   "./music.js",
-  "./tutorial.js"
+  "./tutorial.js",
+  "./shared-coop.js"
 ];
 
 self.addEventListener("install", (event) => {
