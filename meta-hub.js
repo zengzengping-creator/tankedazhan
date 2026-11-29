@@ -319,7 +319,7 @@ function renderProfile(title, body) {
       <small>玩家编号：<span style="overflow-wrap:anywhere">${esc(p.id)}</span></small>
       <small id="profile-entry-rank">入服序号：尚未取得</small>
       <small>当前坦克：${esc(PLAYER_TANK_CLASSES[selectedPlayerTank]?.name||"普通坦克")}</small>
-      <small>赛季经验：${Number(metaData.seasonXp)||0}</small>
+      <small>赛季经验：${Number(metaData.seasonXp)||0}</small><small>永久成长等级：${globalThis.arenaGrowthLevel?.()||1} · 合作通关次数 ${islandData.arenaGrowth?.clears||0}</small><button data-meta-panel="arsenal">炮台商店</button>
       ${p.nameRegistered?"<small>昵称已锁定，不可修改</small>":`<label>注册唯一昵称 <input id="profile-name" maxlength="18" placeholder="输入名字"></label><label>服务器地址 <input id="profile-server" value="${esc(getCommunityServerUrl())}" placeholder="https://游戏服务器"></label><button id="profile-register">确认注册（不可修改）</button><small id="profile-name-error"></small>`}
       <button id="profile-team">👥 ${p.nameRegistered?"直接组队":"注册名字后组队"}</button>
     </div>
