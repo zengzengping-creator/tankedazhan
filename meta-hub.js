@@ -380,7 +380,7 @@ function renderManual(title, body) {
       <div><b>🎮 战斗</b><small>方向键/手机摇杆移动，空格射击，Shift+空格高射，Q技能。</small></div>
       <div><b>🖱️ 3D相机</b><small>左键旋转、滚轮缩放、右键平移、C重置相机。</small></div>
       <div><b>🏝️ 坦克岛</b><small>B下车，靠近坦克空格上车，J跳跃，E互动。</small></div>
-      <div><b>🧬 进化</b><small>双人时优先进化队友，单人强化自己并积累连击。</small></div>
+      <div><b>🧬 进化</b><small>可强化多个已接入战斗的队友，单人强化自己并积累连击。</small></div>
       <div><b>✈️ 飞行</b><small>升空3格后无视地面障碍和普通地面炮火。</small></div>
       <div><b>🎁 皮肤</b><small>皮肤可通过不同盲盒获得并永久保存。</small></div>
     </div>
@@ -597,13 +597,7 @@ function renderCurrencyWallet(title, body) {
     </div>
 
     <div class="tank-currency-exchange">
-      <div>
-        <span><b>🔷 ↔ 🪙 普通币双向等值兑换</b><small>1坦克币 = 5金币，可单次兑换，也可一键全部兑换</small></span>
-        <button data-tank-to-gold="1" ${tank<1?"disabled":""}>1🔷 → 5🪙</button>
-        <button data-gold-to-tank="1" ${gold<5?"disabled":""}>5🪙 → 1🔷</button>
-        <button data-tank-to-gold-all="1" ${tank<1?"disabled":""}>全部🔷→🪙</button>
-        <button data-gold-to-tank-all="1" ${gold<5?"disabled":""}>全部🪙→🔷</button>
-      </div>
+      <div><span><b>金币与坦克币独立</b><small>禁止双向兑换</small></span></div>
       <div>
         <span><b>5 🔷 → 1 🟣</b><small>中级坦克币：1个可抽1次中级盲盒</small></span>
         <button data-exchange="mid" ${tank<5?"disabled":""}>兑换1个</button>
@@ -622,7 +616,7 @@ function renderCurrencyWallet(title, body) {
     </div>
 
     <div class="meta-payment-warning">
-      普通金币与坦克币按 5金币 = 1坦克币 双向等值兑换；“全部兑换”会一次转换当前可兑换的全部余额。中级/高级按2:1等值互换。
+      金币与坦克币不可互相兑换。中级/高级按2:1等值互换。
     </div>
 
     <div class="tank-coin-uses">
@@ -647,44 +641,6 @@ function renderCurrencyWallet(title, body) {
     metaToast(type==="high"?`💎 获得高级坦克币 x${count}`:`🟣 获得中级坦克币 x${count}`);
     saveAndRefresh();
   };
-
-  body.querySelectorAll("[data-tank-to-gold]").forEach(btn=>btn.onclick=()=>{
-    const count=Math.max(1,Number(btn.dataset.tankToGold)||1);
-    if((islandData.tankCoins||0)<count){metaToast("坦克币不足");return;}
-    islandData.tankCoins-=count;
-    islandData.coins=(islandData.coins||0)+count*5;
-    metaToast(`🪙 已兑换 ${count*5} 金币`);
-    saveAndRefresh();
-  });
-
-  body.querySelectorAll("[data-gold-to-tank]").forEach(btn=>btn.onclick=()=>{
-    const count=Math.max(1,Number(btn.dataset.goldToTank)||1);
-    const need=count*5;
-    if((islandData.coins||0)<need){metaToast("金币不足");return;}
-    islandData.coins-=need;
-    islandData.tankCoins=(islandData.tankCoins||0)+count;
-    metaToast(`🔷 已兑换普通坦克币 x${count}`);
-    saveAndRefresh();
-  });
-
-  body.querySelector("[data-tank-to-gold-all]")?.addEventListener("click",()=>{
-    const count=Math.floor(islandData.tankCoins||0);
-    if(count<1){metaToast("坦克币不足");return;}
-    islandData.tankCoins=0;
-    islandData.coins=(islandData.coins||0)+count*5;
-    metaToast(`🪙 一键兑换完成：${count}坦克币 → ${count*5}金币`);
-    saveAndRefresh();
-  });
-
-  body.querySelector("[data-gold-to-tank-all]")?.addEventListener("click",()=>{
-    const count=Math.floor((islandData.coins||0)/5);
-    if(count<1){metaToast("金币不足");return;}
-    const spent=count*5;
-    islandData.coins-=spent;
-    islandData.tankCoins=(islandData.tankCoins||0)+count;
-    metaToast(`🔷 一键兑换完成：${spent}金币 → ${count}坦克币`);
-    saveAndRefresh();
-  });
 
   body.querySelectorAll("[data-exchange]").forEach(btn=>btn.onclick=()=>exchangeTankToTier(btn.dataset.exchange,1));
   body.querySelectorAll("[data-exchange-batch]").forEach(btn=>btn.onclick=()=>exchangeTankToTier(btn.dataset.exchangeBatch,10));
@@ -1055,9 +1011,9 @@ async function renderRecharge(title, body) {
     </div>
 
     <div class="tank-recharge-rules">
-      <span>🪙 5金币 = 1坦克币，可双向一键兑换</span>
+      <span>金币与坦克币不可互相兑换</span>
       <span>🟣2 = 💎1，中级/高级也可互换</span>
-      <button id="recharge-open-exchange">打开一键兑换</button>
+      <button id="recharge-open-exchange">打开坦克币中心</button>
     </div>
 
     <div class="meta-recharge-provider ${config.paymentConfigured?"ready":""}">
