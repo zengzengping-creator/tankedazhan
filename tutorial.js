@@ -1,0 +1,42 @@
+// Mandatory first-run interactive training; preserves existing player identity and saves.
+(function(){
+  const key="tankPartyTutorial_v1";
+  const profile=getCommunityPlayer();
+  let saved={};
+  try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch(_){}
+  if(saved[profile.id]===true)return;
+  const root=document.createElement("div");
+  root.setAttribute("role","dialog");root.setAttribute("aria-modal","true");
+  root.style.cssText="position:fixed;inset:0;z-index:2147483647;background:#101b25;color:#eef6fa;display:grid;place-items:center;padding:12px;overflow:auto;box-sizing:border-box;font:16px system-ui";
+  root.innerHTML='<section style="width:min(100%,460px);text-align:center"><h2>新手训练营</h2><p id="training-instruction" aria-live="polite"></p><canvas width="320" height="180" style="width:100%;max-width:320px;background:#233b40;border:1px solid #789;border-radius:8px"></canvas><div id="training-controls" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px 0"></div><form hidden><label>选择你的车长名字 <input required maxlength="18" placeholder="1–18个字符" style="width:90%;padding:10px;margin:8px 0;color:#111;background:white"></label><button type="submit">进入游戏</button><p id="training-error" role="alert"></p></form></section>';
+  const gameRoot=document.getElementById("game-container");
+  if(gameRoot)gameRoot.inert=true;
+  document.body.appendChild(root);
+  const canvas=root.querySelector("canvas"),ctx=canvas.getContext("2d"),hint=root.querySelector("#training-instruction"),controls=root.querySelector("#training-controls"),form=root.querySelector("form");
+  let step=0,x=50,y=90,dir=[1,0],shots=[],target=true,shield=0,frame=0,seen=new Set();
+  const directions={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+  const labels={ArrowUp:"↑",ArrowDown:"↓",ArrowLeft:"←",ArrowRight:"→",Space:"开火",KeyQ:"护盾"};
+  function prompt(){hint.textContent=["1/3 移动训练：向四个方向各移动一次。","2/3 射击训练：对准右边的靶子并开火。","3/3 技能训练：按 Q 或护盾按钮。","训练完成！现在选择你的名字。"][step];}
+  function advance(){step++;if(step===1){x=50;y=90;dir=[1,0];}if(step===3){controls.hidden=true;controls.style.display="none";form.hidden=false;canvas.hidden=true;form.querySelector("input").focus();}prompt();}
+  function action(code){
+    if(step>=3)return;
+    if(directions[code]){dir=directions[code];x=Math.max(13,Math.min(307,x+dir[0]*12));y=Math.max(13,Math.min(167,y+dir[1]*12));if(step===0){seen.add(code);if(seen.size===4)advance();}}
+    else if(code==="Space"&&step===1){shots.push({x:x+dir[0]*14,y:y+dir[1]*14,dx:dir[0]*5,dy:dir[1]*5});}
+    else if(code==="KeyQ"&&step===2){shield=45;advance();}
+  }
+  for(const code of Object.keys(labels)){const b=document.createElement("button");b.type="button";b.textContent=labels[code];b.style.cssText="min-width:52px;min-height:44px;padding:8px;touch-action:manipulation";b.addEventListener("click",()=>action(code));controls.appendChild(b);}
+  function keydown(e){if(step>=3){e.stopImmediatePropagation();return;}e.stopImmediatePropagation();if(e.code in labels){e.preventDefault();action(e.code);}}
+  function keyup(e){e.stopImmediatePropagation();}
+  window.addEventListener("keydown",keydown,true);window.addEventListener("keyup",keyup,true);
+  function draw(){
+    ctx.clearRect(0,0,320,180);
+    ctx.fillStyle="#afce64";ctx.fillRect(x-10,y-10,20,20);
+    ctx.strokeStyle="#e8f1d0";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dir[0]*17,y+dir[1]*17);ctx.stroke();
+    if(target&&step===1){ctx.fillStyle="#ef765e";ctx.fillRect(250,77,26,26);}
+    shots=shots.filter(b=>{b.x+=b.dx;b.y+=b.dy;ctx.fillStyle="#fff";ctx.fillRect(b.x-2,b.y-2,4,4);if(target&&step===1&&b.x>=250&&b.x<=276&&b.y>=77&&b.y<=103){target=false;advance();return false;}return b.x>=0&&b.x<=320&&b.y>=0&&b.y<=180;});
+    if(shield>0){shield--;ctx.strokeStyle="#72e7ff";ctx.beginPath();ctx.arc(x,y,19,0,Math.PI*2);ctx.stroke();}
+    frame=requestAnimationFrame(draw);
+  }
+  form.addEventListener("submit",e=>{e.preventDefault();const name=form.querySelector("input").value.trim();if(!name||name.length>18)return;try{setCommunityPlayerName(name);saved[profile.id]=true;localStorage.setItem(key,JSON.stringify(saved));}catch(_){root.querySelector("#training-error").textContent="无法保存，请开启浏览器本地存储后重试。";return;}cancelAnimationFrame(frame);window.removeEventListener("keydown",keydown,true);window.removeEventListener("keyup",keyup,true);if(gameRoot)gameRoot.inert=false;root.remove();});
+  prompt();draw();
+})();
