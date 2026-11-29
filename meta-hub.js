@@ -326,7 +326,7 @@ function renderProfile(title, body) {
     <div class="meta-recharge-rate"><b>🏆 最强坦克（基础属性评分）</b><small>${best?esc(best.name)+" · 战力 "+power(best):"暂无"}</small></div>
     <h4>我的坦克（${tanks.length}）</h4>
     <div class="player-tank-manual-grid">${tanks.map(([id,c])=>`<div class="player-tank-manual-card"><i style="background:${esc(c.color||"#708090")}">${esc(c.mark||"坦")}</i><span><b>${esc(c.name)}${id===selectedPlayerTank?" · 当前":""}</b><small>生命 ${c.maxHp} · 伤害 ${c.damage||1} · 战力 ${power(c)}</small></span></div>`).join("")}</div>
-    <h4>我的道具（${supplies.length}种）</h4>
+    <h4>秘密武器收藏</h4><div class="meta-list">${(globalThis.ownedArenaWeapons?.()||[]).map(id=>`<div class="meta-row"><b>${esc(globalThis.ARSENAL_WEAPONS[id].name)}</b></div>`).join("")}</div><h4>战场记录</h4><div class="meta-list">${Object.entries(islandData.arenaRecords||{}).map(([id,r])=>`<div class="meta-row"><b>${esc(({story:"主线",survival:"生存",bossrush:"首领"})[id]||id)}</b><small>最高第${r.bestStage}关 · ${r.bestScore}分</small></div>`).join("")||"暂无战绩"}</div><h4>我的道具（${supplies.length}种）</h4>
     <div class="party-bag-grid">${supplies.map(i=>`<div><b>${esc(i.icon||"")} ${esc(i.name)}</b><small> ×${Number(islandData.supplies[i.id])}</small></div>`).join("")||"<small>暂无道具</small>"}</div>
     <h4>我的坦克皮肤（${skins.length}）</h4>
     <div class="party-bag-grid">${skins.map(i=>`<div><i style="background:${esc(i.color||"#708090")}"></i><b>${esc(i.name)}</b><small> ${esc(i.rarity||"")}${islandData.equippedSkin===i.id?" · 已装备":""}</small></div>`).join("")||"<small>暂无皮肤</small>"}</div>
