@@ -640,9 +640,11 @@ wss.on("connection",(ws)=>{
     let msg=null;
     try{msg=JSON.parse(String(buf));}catch(_){return;}
     if(msg.type==="hello"){
+      if(client.id)return;
       client.id=safeText(msg.playerId,80)||("p-"+Math.random().toString(36).slice(2));
       const registered=registeredNames.find(p=>p.playerId===client.id);
       if(!registered){client.id="";send(ws,{type:"error",message:"请先注册唯一昵称"});return;}
+      if(clients.has(client.id)){client.id="";send(ws,{type:"error",message:"该账号已在线"});ws.close();return;}
       client.name=registered.name;
       clients.set(client.id,client);
       send(ws,{type:"hello_ack",playerId:client.id});pushSocial(client.id);notifyFriends(client.id);
@@ -665,10 +667,11 @@ wss.on("connection",(ws)=>{
       const team=teams.get(code);
       if(!team)return send(ws,{type:"error",message:"没有找到这个队伍"});
       if(team.match)return send(ws,{type:"error",message:"战斗进行中"});
+      if(team.members.has(client.id))return broadcastTeam(team);
       if(team.members.size>=8)return send(ws,{type:"error",message:"队伍已经满员"});
       leaveTeam(client);
       team.members.set(client.id,{id:client.id,name:client.name,ready:false,ws});
-      client.teamCode=code;broadcastTeam(team);return;
+      client.teamCode=code;for(const m of team.members.values())m.ready=false;broadcastTeam(team);return;
     }
     if(msg.type==="leave_team"){
       leaveTeam(client);send(ws,{type:"left_team"});return;
