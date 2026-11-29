@@ -92,6 +92,7 @@ function ensurePartyCommandDock() {
   dock.className = "party-command-dock hidden";
   dock.innerHTML = `
     <button data-party-command="arsenal">🔧<span>炮台商店</span></button>
+    <button data-party-command="friends">🤝<span>好友</span></button>
     <button data-party-command="profile">👤<span>主页</span></button>
     <button data-party-command="chat">💬<span>聊天</span></button>
     <button data-party-command="team">👥<span>组队</span></button>
@@ -235,7 +236,7 @@ function renderPartyTeam(title, body) {
         ${team.hostId===player.id
           ? `<label>合作模式<select id="coop-mode-select"><option value="story" ${team.mode==="story"?"selected":""}>主线合作（最多4人）</option><option value="survival" ${team.mode==="survival"?"selected":""}>生存挑战（最多8人）</option><option value="bossrush" ${team.mode==="bossrush"?"selected":""}>首领挑战（最多8人）</option></select></label><label>地图<select id="coop-map-select">${["城市","沙漠","雪地","军事基地"].map((n,i)=>`<option value="${i}" ${i===(team.map||0)?"selected":""}>${n}</option>`).join("")}</select></label><button id="party-team-start" ${team.members.every(m=>m.ready)?"":"disabled"}>▶ 全员同意后开始</button>` : ""}
         <button id="party-team-ready">${me?.ready?"撤回同意":"同意开局"}</button>
-        <button id="party-team-leave">离开队伍</button>
+        <button data-meta-panel="friends">邀请好友</button><button id="party-team-leave">离开队伍</button>
       </div>
     ` : `
       <div class="party-team-summary">
@@ -243,6 +244,7 @@ function renderPartyTeam(title, body) {
         <small>创建后会得到6位队伍码，其他玩家输入队伍码即可加入。</small>
       </div>
       <div class="party-team-join">
+        <button data-meta-panel="friends">🤝 搜索好友并邀请</button>
         <button id="party-team-create">＋ 创建队伍</button>
         <input id="party-team-code" maxlength="6" placeholder="输入6位队伍码">
         <button id="party-team-join-btn">加入队伍</button>
