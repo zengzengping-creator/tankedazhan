@@ -41,6 +41,8 @@ let partyModResultCache = [];
 
 const PARTY_MODE_INFO = {
   story:["💥","经典闯关"],
+  survival:["🛡️","生存挑战"],
+  bossrush:["👑","首领挑战"],
   soccer:["⚽","坦克足球"],
   range:["🎯","射击靶场"],
   race:["🏁","坦克竞速"],
@@ -130,6 +132,7 @@ function startSelectedPartyMode() {
   const mode = partyHubData.lastMode || "story";
   document.getElementById("meta-modal")?.classList.add("hidden");
   if (mode === "story") return startStoryMode();
+  if (["survival","bossrush"].includes(mode))return globalThis.startSoloArena?.(mode);
   if (mode === "amusement") {
     if (islandWorldState) {
       const mover = islandWorldState.mounted ? islandWorldState.player : islandWorldState.human;
@@ -229,7 +232,7 @@ function renderPartyTeam(title, body) {
       </div>
       <div class="party-team-actions">
         ${team.hostId===player.id
-          ? `<button id="party-team-start">▶ 房主开始游戏</button>`
+          ? `<label>合作模式<select id="coop-mode-select"><option value="story">主线合作（最多4人）</option><option value="survival">生存挑战（最多8人）</option><option value="bossrush">首领挑战（最多8人）</option></select></label><button id="party-team-start">▶ 房主开始游戏</button>`
           : `<button id="party-team-ready">${me?.ready?"取消准备":"准备"}</button>`}
         <button id="party-team-leave">离开队伍</button>
       </div>
@@ -300,7 +303,7 @@ function renderPartyTeam(title, body) {
   });
 
   body.querySelector("#party-team-start")?.addEventListener("click",()=>{
-    try{startOnlineTeamGame(partyHubData.lastMode||"story");}catch(err){metaToast(err.message);}
+    try{startOnlineTeamGame(body.querySelector("#coop-mode-select")?.value||"story");}catch(err){metaToast(err.message);}
   });
 
   body.querySelector("#party-copy-team")?.addEventListener("click",async()=>{
@@ -501,6 +504,8 @@ function renderPartyModes(title, body) {
     </div>
     <div class="party-mode-grid">
       <button data-party-mode="story"><strong>💥</strong><b>经典闯关</b><small>主线坦克战斗</small></button>
+      <button data-party-mode="survival"><strong>🛡️</strong><b>生存挑战</b><small>持续波次与战斗成长</small></button>
+      <button data-party-mode="bossrush"><strong>👑</strong><b>首领挑战</b><small>连续首领战</small></button>
       <button data-party-mode="soccer"><strong>⚽</strong><b>坦克足球</b><small>推球进门</small></button>
       <button data-party-mode="range"><strong>🎯</strong><b>射击靶场</b><small>命中10个靶</small></button>
       <button data-party-mode="race"><strong>🏁</strong><b>坦克竞速</b><small>检查点竞速</small></button>
@@ -595,7 +600,7 @@ function renderPartyOnline(title, body) {
       <button id="party-online-mods">搜索社区地图</button>
     </div>
     <div class="party-info-note">
-      组队房间和社区地图搜索使用同一个服务器。支持最多8人房间、队伍码加入、准备状态与同步开局。当前战斗仍为各自运行，尚未同步战场。
+      组队房间和社区地图搜索使用同一个服务器。支持最多8人房间、队伍码加入、准备状态与同步开局。主线最多4人，生存和首领挑战最多8人，共享房主模拟的战场。
     </div>`;
   body.querySelector("#party-online-team")?.addEventListener("click",()=>openMetaPanel("team"));
   body.querySelector("#party-online-mods")?.addEventListener("click",()=>openMetaPanel("mods"));
@@ -736,6 +741,7 @@ if (typeof onTeamServerEvent === "function") {
       savePartyHubData();
       setPartyDockVisible(!!islandWorldActive);
       metaToast("👥 房主已开始："+partyModeLabel(mode));
+      if(event.match&&typeof globalThis.startSharedCoop==="function"){globalThis.startSharedCoop(event);return;}
       setTimeout(()=>startSelectedPartyMode(),180);
     }
     const ctx=partyTeamPanelContext;
