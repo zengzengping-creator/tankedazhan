@@ -119,7 +119,7 @@
     barrel.position.set(0, 0.58, -0.43);
     group.add(barrel);
 
-    const armorMat=new THREE.MeshStandardMaterial({color:colorValue(color),metalness:.65,roughness:.32});
+    const armorMat=bodyMat;armorMat.metalness=.65;armorMat.roughness=.32;
     const trim=new THREE.MeshStandardMaterial({color:0x8e9da4,metalness:.7,roughness:.32});
     for(const side of [-1,1]){
       const skirt=new THREE.Mesh(new THREE.BoxGeometry(.13,.20,.96),armorMat);skirt.position.set(side*.49,.38,0);group.add(skirt);
@@ -176,6 +176,43 @@
     if (dir === DIR.DOWN) return Math.PI;
     return Math.PI / 2;
   }
+
+  // V2 arena: render the exact host-synchronized world in 3D, with a 2D fallback.
+  globalThis.createArena3D=function(fallback){
+    const host=document.createElement("div");host.style.cssText="width:min(90vw,65vh,520px);aspect-ratio:1;flex:none;position:relative";fallback.before(host);
+    let renderer;
+    try{renderer=makeRenderer(host,"v2-arena-canvas");}catch(e){host.remove();throw e;}
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.domElement.style.cssText="width:100%;height:100%;display:block;touch-action:none";fallback.style.display="none";
+    const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(43,1,.1,90);
+    camera.position.set(0,22,13);camera.lookAt(0,0,0);addLights(scene);
+    const landscape=new THREE.Group(),dynamic=new THREE.Group();scene.add(landscape,dynamic);
+    const tanks=new Map(),walls=new Map(),shots=new Map(),drops=new Map();let currentTheme=-1,currentStage=-1;
+    const mat=(c,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:.65,metalness:metal});
+    function box(parent,x,y,z,w,h,d,c){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+    function dispose(o){o.traverse(v=>{v.geometry?.dispose();if(Array.isArray(v.material))v.material.forEach(m=>m.dispose());else v.material?.dispose();});o.removeFromParent();}
+    const pos=(x,y)=>[(x-260)/40,(y-260)/40];
+    function decor(theme){
+      clearGroup(landscape);const groundColors=[0x68777d,0xcda567,0xd7e7ec,0x53665a],sky=[0x879eae,0xdac19a,0xa9c8da,0x8daba2];
+      scene.background=new THREE.Color(sky[theme]);scene.fog=new THREE.Fog(sky[theme],30,58);
+      box(landscape,0,-.16,0,13,.3,13,groundColors[theme]);
+      if(theme===0){for(let i=-2;i<=2;i++){box(landscape,i*2.6,-.002,0,.66,.025,13,0x303b43);for(let j=-5;j<6;j++)box(landscape,i*2.6,.015,j, .035,.02,.45,0xf3d795);}
+        for(let i=0;i<9;i++){const z=-6+i*1.5;for(const sign of [-1,1]){const h=1.3+(i%3)*.7,x=sign*(7.2+(i%2)*.5);box(landscape,x,h/2,z,1.05,h,1.1,0x8195a2);for(let k=1;k<h*3;k++)box(landscape,x-sign*.54,k*.3,z,.025,.14,.6,0xaee8f9);}}}
+      if(theme===1){for(let i=0;i<14;i++){const a=i*Math.PI/7,m=new THREE.Mesh(new THREE.SphereGeometry(1.3,12,8),mat(0xd0ae78));m.scale.set(1.1,.35,.8);m.position.set(Math.cos(a)*8,0,Math.sin(a)*8);landscape.add(m);}}
+      if(theme===2){for(let i=0;i<16;i++){const a=i*Math.PI/8,x=Math.cos(a)*7.5,z=Math.sin(a)*7.5;box(landscape,x,.3,z,.12,.6,.12,0x695747);for(let j=0;j<3;j++){const m=new THREE.Mesh(new THREE.ConeGeometry(.55-j*.13,.8,9),mat(j%2?0xe5f3ff:0x547b71));m.position.set(x,.7+j*.4,z);landscape.add(m);}}}
+      if(theme===3){for(let i=0;i<5;i++)for(const sign of [-1,1]){box(landscape,sign*7.4,.65,-5+i*2.5,1.3,1.3,1.8,0x384e43);box(landscape,sign*7.4,1.35,-5+i*2.5,1.5,.1,2,0x87948a);}const radar=new THREE.Mesh(new THREE.SphereGeometry(.7,20,12,0,Math.PI*2,0,Math.PI/2),mat(0xc6d9d7,.4));radar.rotation.z=.7;radar.position.set(0,2,-7.7);landscape.add(radar);}
+      box(landscape,0,.23,6,.9,.45,.9,0xc9ab55);
+    }
+    function syncMap(store,rows,key,create,move){const live=new Set();for(const row of rows){const id=key(row);live.add(id);let m=store.get(id);if(!m){m=create(row);dynamic.add(m);store.set(id,m);}move(m,row);}for(const [id,m] of store)if(!live.has(id)){dispose(m);store.delete(id);}}
+    function render(w){if(currentTheme!==w.theme||currentStage!==w.stage){currentTheme=w.theme;currentStage=w.stage;decor(w.theme);for(const m of walls.values())dispose(m);walls.clear();}
+      syncMap(walls,w.walls.filter(a=>a.hp>0),a=>a.x+":"+a.y,a=>{const g=new THREE.Group(),c=[0x9ba8b3,0xb9905f,0xe3eef5,0x52675d][w.theme],h=w.theme===0?1.15:w.theme===3?.85:.55;box(g,0,h/2,0,.8,h,.8,c);box(g,0,h+.025,0,.85,.05,.85,0xd0d6d4);return g;},(m,a)=>{const [x,z]=pos(a.x+a.w/2,a.y+a.h/2);m.position.set(x,0,z);});
+      syncMap(tanks,[...w.players,...w.enemies].filter(p=>p.hp>0),p=>p.id,p=>{const m=makeTankMesh(p.color||(p.boss?"#e09a46":"#b94e43"),p.boss?1.25:p.tank==="armor"||p.tank==="titan"?1.12:p.tank==="fast"?.75:.9);return m;},(m,p)=>{const [x,z]=pos(p.x,p.y);m.position.set(x,.02,z);m.rotation.y=-p.dir*Math.PI/2;});
+      syncMap(drops,w.items,(a)=>a.x+":"+a.y+":"+a.type,a=>new THREE.Mesh(new THREE.OctahedronGeometry(.19),mat(({repair:0x8be8a7,shield:0x6edbff,boost:0xffca4a,base:0xf2f2e5})[a.type]||0xffd359,.3)),(m,a)=>{const [x,z]=pos(a.x,a.y);m.position.set(x,.45,z);m.rotation.y=performance.now()/650;});
+      // Shots are transient; pool by slot instead of allocating each frame.
+      syncMap(shots,w.shots.map((a,i)=>({...a,slot:i})),a=>a.slot,a=>new THREE.Mesh(new THREE.SphereGeometry(.065,8,6),new THREE.MeshBasicMaterial({color:0xffde8b})),(m,a)=>{const [x,z]=pos(a.x,a.y);m.position.set(x,.56,z);m.material.color.set(a.enemy?0xff704b:0xfff1ab);});
+      const size=Math.max(1,host.clientWidth);if(renderer.domElement.width!==Math.floor(size*renderer.getPixelRatio()))renderer.setSize(size,size,false);renderer.render(scene,camera);
+    }
+    return {render,dispose(){for(const o of [...scene.children])dispose(o);renderer.dispose();host.remove();fallback.style.display="";}};
+  };
 
   // ---------- 主战斗真正3D ----------
   const mainHost = document.createElement("div");
