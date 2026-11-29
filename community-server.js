@@ -194,6 +194,7 @@ function sendTeamMessage(payload){
 }
 
 function ensureTeamConnection(){
+  if(getCommunityPlayer().nameRegistered!==true)return Promise.reject(new Error("游客不可组队，请先注册唯一玩家名字"));
   if(teamSocket&&teamSocket.readyState===WebSocket.OPEN)return Promise.resolve(true);
   if(teamSocket&&teamSocket.readyState===WebSocket.CONNECTING){
     return new Promise((resolve,reject)=>{
