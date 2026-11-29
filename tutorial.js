@@ -4,7 +4,7 @@
   const profile=getCommunityPlayer();
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch(_){}
-  if(saved[profile.id]===true)return;
+  if(saved[profile.id]===true&&profile.nameRegistered===true)return;
   const root=document.createElement("div");
   root.setAttribute("role","dialog");root.setAttribute("aria-modal","true");
   root.style.cssText="position:fixed;inset:0;z-index:2147483647;background:#101b25;color:#eef6fa;display:grid;place-items:center;padding:12px;overflow:auto;box-sizing:border-box;font:16px system-ui";
@@ -13,7 +13,7 @@
   if(gameRoot)gameRoot.inert=true;
   document.body.appendChild(root);
   const canvas=root.querySelector("canvas"),ctx=canvas.getContext("2d"),hint=root.querySelector("#training-instruction"),controls=root.querySelector("#training-controls"),form=root.querySelector("form");
-  let step=0,x=50,y=90,dir=[1,0],shots=[],target=true,shield=0,frame=0,seen=new Set();
+  let step=saved[profile.id]===true?2:0,x=50,y=90,dir=[1,0],shots=[],target=true,shield=0,frame=0,seen=new Set();
   const directions={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
   const labels={ArrowUp:"↑",ArrowDown:"↓",ArrowLeft:"←",ArrowRight:"→",Space:"开火",KeyQ:"护盾"};
   function prompt(){hint.textContent=["1/3 移动训练：向四个方向各移动一次。","2/3 射击训练：对准右边的靶子并开火。","3/3 技能训练：按 Q 或护盾按钮。","训练完成！现在选择你的名字。"][step];}
@@ -37,6 +37,6 @@
     if(shield>0){shield--;ctx.strokeStyle="#72e7ff";ctx.beginPath();ctx.arc(x,y,19,0,Math.PI*2);ctx.stroke();}
     frame=requestAnimationFrame(draw);
   }
-  form.addEventListener("submit",e=>{e.preventDefault();const name=form.querySelector("input").value.trim();if(!name||name.length>18)return;try{setCommunityPlayerName(name);saved[profile.id]=true;localStorage.setItem(key,JSON.stringify(saved));}catch(_){root.querySelector("#training-error").textContent="无法保存，请开启浏览器本地存储后重试。";return;}cancelAnimationFrame(frame);window.removeEventListener("keydown",keydown,true);window.removeEventListener("keyup",keyup,true);if(gameRoot)gameRoot.inert=false;root.remove();});
-  prompt();draw();
+  form.addEventListener("submit",async e=>{e.preventDefault();const name=form.querySelector("input").value.trim();if(!name||name.length>18)return;const button=form.querySelector("button");if(button.disabled)return;button.disabled=true;try{await setCommunityPlayerName(name);saved[profile.id]=true;localStorage.setItem(key,JSON.stringify(saved));}catch(err){root.querySelector("#training-error").textContent=err.message||"昵称验证失败，请重试。";button.disabled=false;return;}cancelAnimationFrame(frame);window.removeEventListener("keydown",keydown,true);window.removeEventListener("keyup",keyup,true);if(gameRoot)gameRoot.inert=false;root.remove();});
+  if(saved[profile.id]===true)advance();else prompt();draw();
 })();
