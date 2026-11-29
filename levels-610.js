@@ -1,6 +1,6 @@
 // 第6-10关与BOSS关扩展
-// 第6关BOSS：22滴血
-// 第10关最终BOSS：45滴血
+// 第6关BOSS：17滴血
+// 第10关最终BOSS：32滴血
 
 const EXTENDED_MAX_LEVEL_10 = 10;
 
@@ -9,9 +9,9 @@ ENEMY_TYPES.boss6 = {
   name: "第六关BOSS",
   color: "#f39c12",
   speed: 1.10,
-  hp: 22,
-  fireChance: 0.065,
-  shotCooldown: 24,
+  hp: 17,
+  fireChance: 0.052,
+  shotCooldown: 30,
   bulletSpeed: 6.4,
   score: 1200,
   dropChance: 1.00,
@@ -23,9 +23,9 @@ ENEMY_TYPES.boss10 = {
   name: "最终BOSS",
   color: "#8e44ad",
   speed: 1.35,
-  hp: 45,
-  fireChance: 0.090,
-  shotCooldown: 14,
+  hp: 32,
+  fireChance: 0.072,
+  shotCooldown: 18,
   bulletSpeed: 7.5,
   score: 3000,
   dropChance: 1.00,
