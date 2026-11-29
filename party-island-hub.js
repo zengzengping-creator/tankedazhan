@@ -221,19 +221,19 @@ function renderPartyTeam(title, body) {
     ${team ? `
       <div class="party-team-summary">
         <b>队伍码：<strong>${escapePartyHtml(team.code)}</strong></b>
-        <small>${team.hostId===player.id?"你是房主":"等待房主开始"} · 当前模式：${escapePartyHtml(partyModeLabel())}</small>
+        <small>${team.hostId===player.id?"你是房主":"等待房主开始"} · 当前模式：${escapePartyHtml(partyModeLabel(team.mode))} · ${["城市","沙漠","雪地","军事基地"][team.map||0]}</small>
         <button id="party-copy-team">复制队伍码</button>
       </div>
       <div class="party-team-slots">
         ${slots.map(member=>member
-          ? `<div class="filled"><strong>${member.host?"👑":"🪖"}</strong><b>${escapePartyHtml(member.name)}</b><small>${member.host?"房主":member.ready?"✅ 已准备":"⏳ 未准备"}</small></div>`
+          ? `<div class="filled"><strong>${member.host?"👑":"🪖"}</strong><b>${escapePartyHtml(member.name)}</b><small>${(member.host?"房主 · ":"")+(member.ready?"✅ 同意":"⏳ 未同意")}</small></div>`
           : `<div><strong>＋</strong><b>空位</b><small>等待玩家加入</small></div>`
         ).join("")}
       </div>
       <div class="party-team-actions">
         ${team.hostId===player.id
-          ? `<label>合作模式<select id="coop-mode-select"><option value="story">主线合作（最多4人）</option><option value="survival">生存挑战（最多8人）</option><option value="bossrush">首领挑战（最多8人）</option></select></label><button id="party-team-start">▶ 房主开始游戏</button>`
-          : `<button id="party-team-ready">${me?.ready?"取消准备":"准备"}</button>`}
+          ? `<label>合作模式<select id="coop-mode-select"><option value="story" ${team.mode==="story"?"selected":""}>主线合作（最多4人）</option><option value="survival" ${team.mode==="survival"?"selected":""}>生存挑战（最多8人）</option><option value="bossrush" ${team.mode==="bossrush"?"selected":""}>首领挑战（最多8人）</option></select></label><label>地图<select id="coop-map-select">${["城市","沙漠","雪地","军事基地"].map((n,i)=>`<option value="${i}" ${i===(team.map||0)?"selected":""}>${n}</option>`).join("")}</select></label><button id="party-team-start" ${team.members.every(m=>m.ready)?"":"disabled"}>▶ 全员同意后开始</button>` : ""}
+        <button id="party-team-ready">${me?.ready?"撤回同意":"同意开局"}</button>
         <button id="party-team-leave">离开队伍</button>
       </div>
     ` : `
@@ -294,6 +294,9 @@ function renderPartyTeam(title, body) {
     try{await joinOnlineTeam(code);}catch(err){metaToast(err.message);}
   });
 
+  const settingsChange=()=>{try{setOnlineTeamSettings(body.querySelector("#coop-mode-select").value,Number(body.querySelector("#coop-map-select").value));}catch(err){metaToast(err.message);}};
+  body.querySelector("#coop-mode-select")?.addEventListener("change",settingsChange);
+  body.querySelector("#coop-map-select")?.addEventListener("change",settingsChange);
   body.querySelector("#party-team-ready")?.addEventListener("click",()=>{
     try{setOnlineTeamReady(!me?.ready);}catch(err){metaToast(err.message);}
   });
