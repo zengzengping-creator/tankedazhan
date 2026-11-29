@@ -618,13 +618,28 @@ wss.on("connection",(ws)=>{
       const member=team.members.get(client.id);if(member)member.ready=!!msg.ready;
       broadcastTeam(team);return;
     }
+    if(msg.type==="coop_input"||msg.type==="coop_snapshot"){
+      const team=requireTeam(client,ws);if(!team||!team.match)return;
+      if(msg.match!==team.match)return;
+      if(msg.type==="coop_snapshot"){
+        if(client.id!==team.hostId||!msg.world||JSON.stringify(msg.world).length>90000)return;
+        for(const member of team.members.values())if(member.id!==client.id)send(member.ws,{type:"coop_snapshot",match:team.match,world:msg.world});
+      }else{
+        const host=team.members.get(team.hostId);
+        if(host)send(host.ws,{type:"coop_input",match:team.match,playerId:client.id,input:{dir:Number.isInteger(msg.input?.dir)&&msg.input.dir>=0&&msg.input.dir<=3?msg.input.dir:-1,fire:!!msg.input?.fire,skill:!!msg.input?.skill,tank:safeText(msg.input?.tank,20)}});
+      }
+      return;
+    }
     if(msg.type==="start_game"){
       const team=requireTeam(client,ws);if(!team)return;
       if(team.hostId!==client.id)return send(ws,{type:"error",message:"只有房主可以开始"});
       const notReady=[...team.members.values()].filter(m=>m.id!==team.hostId&&!m.ready);
       if(notReady.length)return send(ws,{type:"error",message:"还有队员没有准备"});
       team.mode=safeText(msg.mode,30)||"story";
-      for(const member of team.members.values())send(member.ws,{type:"game_start",mode:team.mode,team:publicTeam(team)});
+      if(!["story","survival","bossrush"].includes(team.mode))return send(ws,{type:"error",message:"该模式尚未支持共享战场，请选择主线、生存或首领挑战"});
+      if(team.mode==="story"&&team.members.size>4)return send(ws,{type:"error",message:"主线最多4人，请选择8人生存或首领挑战"});
+      team.match=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+      for(const member of team.members.values())send(member.ws,{type:"game_start",mode:team.mode,match:team.match,team:publicTeam(team)});
       return;
     }
   });
