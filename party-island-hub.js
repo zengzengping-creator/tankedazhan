@@ -91,6 +91,7 @@ function ensurePartyCommandDock() {
   dock.id = "party-command-dock";
   dock.className = "party-command-dock hidden";
   dock.innerHTML = `
+    <button data-party-command="arsenal">🔧<span>炮台商店</span></button>
     <button data-party-command="profile">👤<span>主页</span></button>
     <button data-party-command="chat">💬<span>聊天</span></button>
     <button data-party-command="team">👥<span>组队</span></button>
@@ -131,8 +132,8 @@ function teleportPartyMap(x, y, label) {
 function startSelectedPartyMode() {
   const mode = partyHubData.lastMode || "story";
   document.getElementById("meta-modal")?.classList.add("hidden");
-  if (mode === "story") return startStoryMode();
-  if (["survival","bossrush"].includes(mode))return globalThis.startSoloArena?.(mode);
+  if (mode === "story") return globalThis.startSoloArena?.(mode,partyHubData.selectedMap||0);
+  if (["survival","bossrush"].includes(mode))return globalThis.startSoloArena?.(mode,partyHubData.selectedMap||0);
   if (mode === "amusement") {
     if (islandWorldState) {
       const mover = islandWorldState.mounted ? islandWorldState.player : islandWorldState.human;
@@ -532,6 +533,7 @@ function renderPartyModes(title, body) {
       metaToast(`🎮 已选择：${partyModeLabel(mode)}`);
     };
   });
+  const mapPicker=document.createElement("label");mapPicker.textContent="战场地图：";const mapSelect=document.createElement("select");["城市","沙漠","雪地","军事基地"].forEach((n,i)=>{const o=document.createElement("option");o.value=i;o.textContent=n;mapSelect.appendChild(o);});mapSelect.value=partyHubData.selectedMap||0;mapSelect.onchange=()=>{partyHubData.selectedMap=Number(mapSelect.value);savePartyHubData();};mapPicker.appendChild(mapSelect);body.appendChild(mapPicker);
   const start = document.createElement("button");
   start.className = "party-mode-start";
   start.textContent = `▶ 开始游戏 · ${partyModeLabel()}`;
