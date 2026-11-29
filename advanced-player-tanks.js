@@ -27,7 +27,7 @@ PLAYER_TANK_CLASSES.evolution = {
   shotCooldown: 18,
   bulletSpeed: 6.1,
   skillName: "能力进化",
-  skillDesc: "双人进化队友；单人进化自己并强化连击",
+  skillDesc: "多队友进化；单人进化自己并强化连击",
   cooldown: 22 * 60,
 };
 
@@ -62,10 +62,13 @@ function restoreEvolutionTank(target) {
   target.evolutionCombo = 0;
 }
 
-function getEvolutionTeammate() {
-  // 双人模式接口：后续只要第二名玩家实例暴露为 player2，即可直接进化队友。
-  const teammate = globalThis.player2;
-  return teammate && teammate.alive ? teammate : null;
+function getEvolutionTeammates() {
+  const list=Array.isArray(globalThis.coopPlayers)?globalThis.coopPlayers:[];
+  return [...new Set([globalThis.player2,...list])].filter(t=>t&&t!==player&&t.alive&&t.isPlayer);
+}
+function evolveFriendlyTeam(duration){
+  const teammates=getEvolutionTeammates();
+  for(const tank of teammates.length?teammates:[player])applyEvolutionToTank(tank,duration);
 }
 
 function startFlightForTank(tank, duration = FLIGHT_DURATION) {
@@ -95,9 +98,7 @@ activatePlayerSkill = function () {
     player.skillCooldown = cfg.cooldown;
     player.skillActiveTimer = EVOLUTION_DURATION;
 
-    const teammate = getEvolutionTeammate();
-    // 双人时进化队友；单人时进化自己。
-    applyEvolutionToTank(teammate || player, EVOLUTION_DURATION);
+    evolveFriendlyTeam(EVOLUTION_DURATION);
     return;
   }
 
@@ -107,8 +108,7 @@ activatePlayerSkill = function () {
     // 只有原全能技能成功发动后，再补上飞行和进化。
     if ((player.skillCooldown || 0) > beforeCooldown) {
       startFlightForTank(player, 20 * 60);
-      const teammate = getEvolutionTeammate();
-      applyEvolutionToTank(teammate || player, 20 * 60);
+      evolveFriendlyTeam(20 * 60);
       player.skillActiveTimer = Math.max(player.skillActiveTimer || 0, 20 * 60);
     }
     return;
