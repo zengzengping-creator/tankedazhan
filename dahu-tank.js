@@ -2,20 +2,6 @@
 // 虎式：Q循环变大/缩小，发射能量炮。
 // 童话坦克：童化弹把敌军随机变成初始界面里的我方坦克；童话坦克自身不进入随机池；Boss/豹子不能童化。
 
-PLAYER_TANK_CLASSES.dahu = {
-  name: "虎式坦克·大虎",
-  color: "#f39c38",
-  mark: "虎",
-  speed: 2.45,
-  maxHp: 8,
-  damage: 2,
-  shotCooldown: 18,
-  bulletSpeed: 7.0,
-  skillName: "虎形变换",
-  skillDesc: "Q循环：正常→巨大→迷你；发射高能炮弹",
-  cooldown: 2 * 60,
-};
-
 PLAYER_TANK_CLASSES.assimilate = {
   name: "童话坦克",
   color: "#55d6c2",
@@ -40,7 +26,7 @@ const DAHU_FORM_ORDER = ["normal","giant","mini"];
 const ASSIMILATE_BLOCKED_TYPES = new Set(["boss6","boss10","leopard"]);
 const ASSIMILATE_RANDOM_PLAYER_CLASSES = [
   "normal","fast","elite","armor","base","weaken",
-  "flight","evolution","omni","dahu"
+  "flight","evolution","omni"
 ];
 
 
