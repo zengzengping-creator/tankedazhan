@@ -385,7 +385,7 @@ app.get("/api/recharge/config",(req,res)=>{
   res.json({
     rate:"1元=2000坦克币 或 10000金币",
     exchange:{
-      coins:"1坦克币=5金币，双向等值兑换",
+      coins:"金币与坦克币不可互相兑换",
       basicBox:"1坦克币=1次普通坦克盲盒",
       crewBox:"1坦克币=1次乘员盲盒",
       midBox:"1中级坦克币=1次中级盲盒",
@@ -603,7 +603,7 @@ wss.on("connection",(ws)=>{
       const code=safeText(msg.code,8).toUpperCase();
       const team=teams.get(code);
       if(!team)return send(ws,{type:"error",message:"没有找到这个队伍"});
-      if(team.members.size>=4)return send(ws,{type:"error",message:"队伍已经满员"});
+      if(team.members.size>=8)return send(ws,{type:"error",message:"队伍已经满员"});
       leaveTeam(client);
       team.members.set(client.id,{id:client.id,name:client.name,ready:false,ws});
       client.teamCode=code;broadcastTeam(team);return;
