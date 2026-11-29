@@ -39,9 +39,11 @@ function getCommunityPlayer(){
   return data;
 }
 
-function setCommunityPlayerName(name){
+async function setCommunityPlayerName(name){
   const p=getCommunityPlayer();
-  p.name=String(name||"").trim().slice(0,18)||p.name;
+  const data=await communityFetch("/api/players/name",{method:"POST",body:JSON.stringify({playerId:p.id,name})});
+  p.name=data.name;
+  p.nameRegistered=true;
   localStorage.setItem(TANK_PARTY_PLAYER_KEY,JSON.stringify(p));
   return p;
 }
