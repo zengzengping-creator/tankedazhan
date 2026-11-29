@@ -202,8 +202,8 @@ function renderPartyTeam(title, body) {
   const me = team?.members?.find(m=>m.id===player.id);
 
   const slots = team
-    ? Array.from({length:4},(_,i)=>team.members[i]||null)
-    : Array.from({length:4},()=>null);
+    ? Array.from({length:8},(_,i)=>team.members[i]||null)
+    : Array.from({length:8},()=>null);
 
   body.innerHTML = `
     <div class="party-server-card">
@@ -235,7 +235,7 @@ function renderPartyTeam(title, body) {
       </div>
     ` : `
       <div class="party-team-summary">
-        <b>最多4人在线组队</b>
+        <b>最多8人在线组队</b>
         <small>创建后会得到6位队伍码，其他玩家输入队伍码即可加入。</small>
       </div>
       <div class="party-team-join">
@@ -595,7 +595,7 @@ function renderPartyOnline(title, body) {
       <button id="party-online-mods">搜索社区地图</button>
     </div>
     <div class="party-info-note">
-      组队房间和社区地图搜索使用同一个服务器。当前已支持创建队伍、队伍码加入、准备状态、房主开始，以及按地图名搜索社区地图。
+      组队房间和社区地图搜索使用同一个服务器。支持最多8人房间、队伍码加入、准备状态与同步开局。当前战斗仍为各自运行，尚未同步战场。
     </div>`;
   body.querySelector("#party-online-team")?.addEventListener("click",()=>openMetaPanel("team"));
   body.querySelector("#party-online-mods")?.addEventListener("click",()=>openMetaPanel("mods"));
