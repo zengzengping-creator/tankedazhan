@@ -167,16 +167,27 @@
     return Math.PI / 2;
   }
 
+  // Reusable hand-painted procedural terrain textures; no external image download required.
+  function makeGroundTexture(theme){
+    const canvas=document.createElement("canvas");canvas.width=canvas.height=512;const ctx=canvas.getContext("2d");
+    const base=["#66747c","#c8a474","#d5e3ea","#52645a"][theme];ctx.fillStyle=base;ctx.fillRect(0,0,512,512);
+    let seed=3419+theme;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
+    for(let i=0;i<9000;i++){const x=rnd()*512,y=rnd()*512,r=rnd()*2+.3;ctx.fillStyle=rnd()>.5?"rgba(255,255,255,.065)":"rgba(20,24,28,.075)";ctx.fillRect(x,y,r,r);}
+    if(theme===0||theme===3){ctx.strokeStyle="rgba(20,30,35,.12)";ctx.lineWidth=2;for(let i=0;i<=512;i+=64){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,512);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(512,i);ctx.stroke();}}
+    if(theme===1){ctx.strokeStyle="rgba(139,97,57,.12)";for(let i=0;i<512;i+=14){ctx.beginPath();for(let x=0;x<=512;x+=8)ctx.lineTo(x,i+Math.sin(x/34+i/18)*5);ctx.stroke();}}
+    if(theme===2){ctx.fillStyle="rgba(255,255,255,.25)";for(let i=0;i<100;i++){ctx.beginPath();ctx.ellipse(rnd()*512,rnd()*512,rnd()*13+1,rnd()*5+1,rnd()*3,0,Math.PI*2);ctx.fill();}}
+    const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);return t;
+  }
   // V2 arena: render the exact host-synchronized world in 3D, with a 2D fallback.
-  globalThis.createArena3D=function(fallback){
-    const host=document.createElement("div");host.style.cssText="width:min(90vw,65vh,520px);aspect-ratio:1;flex:none;position:relative";fallback.before(host);
+  globalThis.createArena3D=function(fallback,options={}){
+    const host=document.createElement("div");host.style.cssText=options.preview?"width:100%;aspect-ratio:16/10;position:relative;overflow:hidden;border-radius:12px":"width:min(90vw,65vh,520px);aspect-ratio:1;flex:none;position:relative";fallback.before(host);
     let renderer;
     try{renderer=makeRenderer(host,"v2-arena-canvas");}catch(e){host.remove();throw e;}
     renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.domElement.style.cssText="width:100%;height:100%;display:block;touch-action:none";fallback.style.display="none";
     const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(43,1,.1,90);
-    camera.position.set(11,23,18);camera.lookAt(0,0,0);addLights(scene);renderer.toneMappingExposure=1.04;
+    camera.position.set(8,26,16);camera.lookAt(0,0,0);addLights(scene);renderer.toneMappingExposure=1.04;
     const landscape=new THREE.Group(),dynamic=new THREE.Group();scene.add(landscape,dynamic);
-    const tanks=new Map(),walls=new Map(),shots=new Map(),drops=new Map();let currentTheme=-1,currentStage=-1;
+    const tanks=new Map(),walls=new Map(),shots=new Map(),drops=new Map();let currentTheme=-1,currentStage=-1,terrainTexture=null;
     const mat=(c,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:.65,metalness:metal});
     function box(parent,x,y,z,w,h,d,c){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
     function dispose(o){o.traverse(v=>{v.geometry?.dispose();if(Array.isArray(v.material))v.material.forEach(m=>m.dispose());else v.material?.dispose();});o.removeFromParent();}
@@ -184,7 +195,7 @@
     function decor(theme){
       clearGroup(landscape);const groundColors=[0x68777d,0xcda567,0xd7e7ec,0x53665a],sky=[0x879eae,0xdac19a,0xa9c8da,0x8daba2];
       scene.background=new THREE.Color(sky[theme]);scene.fog=new THREE.Fog(sky[theme],30,58);
-      box(landscape,0,-.16,0,13,.3,13,groundColors[theme]);
+      if(terrainTexture)terrainTexture.dispose();terrainTexture=makeGroundTexture(theme);const terrain=box(landscape,0,-.16,0,13,.3,13,0xffffff);terrain.material.map=terrainTexture;terrain.material.needsUpdate=true;
       if(theme===0){for(let i=-2;i<=2;i++){box(landscape,i*2.6,-.002,0,.66,.025,13,0x303b43);for(let j=-5;j<6;j++)box(landscape,i*2.6,.015,j, .035,.02,.45,0xf3d795);}
         for(let i=0;i<9;i++){const z=-6+i*1.5;for(const sign of [-1,1]){const h=1.3+(i%3)*.7,x=sign*(7.2+(i%2)*.5);box(landscape,x,h/2,z,1.05,h,1.1,0x8195a2);for(let k=1;k<h*3;k++)box(landscape,x-sign*.54,k*.3,z,.025,.14,.6,0xaee8f9);}}}
       if(theme===1){for(let i=0;i<14;i++){const a=i*Math.PI/7,m=new THREE.Mesh(new THREE.SphereGeometry(1.3,12,8),mat(0xd0ae78));m.scale.set(1.1,.35,.8);m.position.set(Math.cos(a)*8,0,Math.sin(a)*8);landscape.add(m);}}
@@ -222,9 +233,9 @@
       syncMap(drops,w.items,(a)=>a.x+":"+a.y+":"+a.type,a=>new THREE.Mesh(new THREE.OctahedronGeometry(.19),mat(({repair:0x8be8a7,shield:0x6edbff,boost:0xffca4a,base:0xf2f2e5})[a.type]||0xffd359,.3)),(m,a)=>{const [x,z]=pos(a.x,a.y);m.position.set(x,.45,z);m.rotation.y=performance.now()/650;});
       // Shots are transient; pool by slot instead of allocating each frame.
       syncMap(shots,w.shots.map((a,i)=>({...a,slot:i})),a=>a.slot,a=>new THREE.Mesh(new THREE.SphereGeometry(.065,8,6),new THREE.MeshBasicMaterial({color:0xffde8b})),(m,a)=>{const [x,z]=pos(a.x,a.y);m.position.set(x,.56,z);m.material.color.set(a.enemy?0xff704b:0xfff1ab);});
-      const size=Math.max(1,host.clientWidth);if(renderer.domElement.width!==Math.floor(size*renderer.getPixelRatio()))renderer.setSize(size,size,false);renderer.render(scene,camera);
+      const width=Math.max(1,host.clientWidth),height=Math.max(1,host.clientHeight);const pr=renderer.getPixelRatio();if(renderer.domElement.width!==Math.floor(width*pr)||renderer.domElement.height!==Math.floor(height*pr)){renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();}renderer.render(scene,camera);
     }
-    return {render,dispose(){for(const o of [...scene.children])dispose(o);renderer.dispose();host.remove();fallback.style.display="";}};
+    return {render,dispose(){for(const o of [...scene.children])dispose(o);terrainTexture?.dispose();renderer.dispose();host.remove();fallback.style.display="";}};
   };
 
   // ---------- 主战斗真正3D ----------
@@ -832,7 +843,7 @@
       islandScene.add(smallBeach);
 
       // 第二个大型主岛已删除，只保留原始岛主路。
-      const roadMat = new THREE.MeshStandardMaterial({ color: 0xc6b483, roughness: 1 });
+      const roadMat = new THREE.MeshStandardMaterial({ color: 0xb7b8af, roughness: .9 });
       const road1 = new THREE.Mesh(new THREE.BoxGeometry(17.2, 0.05, 0.78), roadMat);
       road1.position.set(smallCenter.x, 0.25, smallCenter.z);
       islandScene.add(road1);
@@ -862,6 +873,14 @@
       if(plaza){islandFountain=new THREE.Group();const pos=islandCoord(plaza.x,plaza.y,0);islandFountain.position.set(pos.x,.23,pos.z);const basin=new THREE.Mesh(new THREE.CylinderGeometry(.93,1.02,.22,32),new THREE.MeshStandardMaterial({color:0xe4ddd0,roughness:.38}));islandFountain.add(basin);const water=new THREE.Mesh(new THREE.CylinderGeometry(.82,.82,.035,32),new THREE.MeshStandardMaterial({color:0x48bdd8,metalness:.25,roughness:.16}));water.position.y=.13;islandFountain.add(water);islandFountain.userData.drops=[];for(let i=0;i<40;i++){const d=new THREE.Mesh(new THREE.SphereGeometry(.035,6,5),new THREE.MeshStandardMaterial({color:0xb8efff,emissive:0x369dbb,emissiveIntensity:.45}));d.userData={phase:i/40,angle:i*2.399};islandFountain.add(d);islandFountain.userData.drops.push(d);}islandScene.add(islandFountain);}
       const v2GrassMat=new THREE.MeshStandardMaterial({color:0x327d42,roughness:.9}),v2TrunkMat=new THREE.MeshStandardMaterial({color:0x76523c});
       for(let i=0;i<24;i++){const a=i*Math.PI/12;const x=250+Math.cos(a)*205,y=300+Math.sin(a)*205;if(ISLAND_WORLD_BUILDINGS.some(b=>Math.hypot(b.x-x,b.y-y)<55))continue;const p=islandCoord(x,y,0),tree=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.08,.12,.65,8),v2TrunkMat);trunk.position.y=.32;tree.add(trunk);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(.43,1),v2GrassMat);crown.position.y=.85;tree.add(crown);tree.position.set(p.x,.22,p.z);islandScene.add(tree);}
+      // Waterfront park: paving, flowerbeds and promenade lighting.
+      const plazaCenter=islandCoord(250,300,0);
+      const pavingMat=new THREE.MeshStandardMaterial({color:0xe8dbc3,roughness:.8}),lampMat=new THREE.MeshStandardMaterial({color:0x495f67,metalness:.45,roughness:.5}),glowMat=new THREE.MeshStandardMaterial({color:0xffedc0,emissive:0xffcf78,emissiveIntensity:.65}),flowerMat=[0xff6f91,0xf8cf5f,0xbc94f6].map(color=>new THREE.MeshStandardMaterial({color,roughness:.75}));
+      for(let i=0;i<24;i++){const a=i*Math.PI/12;const x=plazaCenter.x+Math.cos(a)*8.9,z=plazaCenter.z+Math.sin(a)*8.9;const slab=new THREE.Mesh(new THREE.BoxGeometry(1.9,.065,.78),pavingMat);slab.rotation.y=-a-Math.PI/2;slab.position.set(x,.24,z);slab.receiveShadow=true;islandScene.add(slab);
+        if(i%3===0){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.035,.055,1.25,8),lampMat);pole.position.set(x,.88,z);islandScene.add(pole);const lamp=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),glowMat);lamp.position.set(x,1.55,z);islandScene.add(lamp);}
+        else{const planter=new THREE.Mesh(new THREE.CylinderGeometry(.27,.22,.23,10),pavingMat);planter.position.set(x,.37,z);islandScene.add(planter);for(let j=0;j<5;j++){const f=new THREE.Mesh(new THREE.IcosahedronGeometry(.09,0),flowerMat[(i+j)%3]);f.position.set(x+Math.cos(j*2.4)*.16,.55,z+Math.sin(j*2.4)*.16);islandScene.add(f);}}
+      }
+      const plazaStone=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.7,.035,32),pavingMat);plazaStone.position.set(plazaCenter.x,.225,plazaCenter.z);plazaStone.receiveShadow=true;islandScene.add(plazaStone);
       // 跑酷塔平台真实高度
       ISLAND_PARKOUR_PADS.forEach((pad, i) => {
         const p = islandCoord(pad.x, pad.y, 0);
