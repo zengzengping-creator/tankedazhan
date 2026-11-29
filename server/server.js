@@ -578,6 +578,62 @@ function requireTeam(client,ws){
   return team;
 }
 
+// Server-persisted friendships; invitations are short-lived and recipient-bound.
+const SOCIAL_FILE=process.env.SOCIAL_FILE||path.join(__dirname,"data","friends.json");
+let social={friends:[],requests:[]},socialReady=true;
+try{const v=JSON.parse(fs.readFileSync(SOCIAL_FILE,"utf8"));if(!Array.isArray(v.friends)||!Array.isArray(v.requests))throw Error("invalid social store");social=v;}catch(e){if(e.code!=="ENOENT")socialReady=false;}
+const invites=new Map(),presence=new Map();
+function persistSocial(next){if(!socialReady)throw Error("好友服务暂不可用");fs.mkdirSync(path.dirname(SOCIAL_FILE),{recursive:true});fs.writeFileSync(SOCIAL_FILE+".tmp",JSON.stringify(next));fs.renameSync(SOCIAL_FILE+".tmp",SOCIAL_FILE);social=next;}
+function areFriends(a,b){return social.friends.some(r=>r.includes(a)&&r.includes(b));}
+function playerCard(id){const p=registeredNames.find(n=>n.playerId===id);if(!p)return null;const online=clients.get(id);return {id,name:p.name,online:!!online&&online.ws.readyState===1,entry:serverEventState.entrants.findIndex(x=>x.playerId===id)+1||null};}
+function socialState(id){return {type:"social_state",friends:social.friends.filter(r=>r.includes(id)).map(r=>playerCard(r.find(x=>x!==id))).filter(Boolean),requests:social.requests.filter(r=>r.to===id).map(r=>playerCard(r.from)).filter(Boolean),outgoing:social.requests.filter(r=>r.from===id).map(r=>r.to),invites:[...invites.values()].filter(v=>v.to===id&&v.until>Date.now()).map(v=>({id:v.id,from:playerCard(v.from),until:v.until}))};}
+function pushSocial(id){const c=clients.get(id);if(c)send(c.ws,socialState(id));}
+function notifyFriends(id){for(const r of social.friends)if(r.includes(id))pushSocial(r.find(x=>x!==id));}
+function handleSocial(client,ws,msg){
+ const id=client.id,target=safeText(msg.target,100);
+ const fail=message=>send(ws,{type:"social_error",message});
+ if(msg.type==="social_get"){pushSocial(id);return true;}
+ if(msg.type==="social_search"){const q=normalizedPlayerName(msg.name);const p=registeredNames.find(n=>n.key===q);send(ws,{type:"social_search_result",player:p?playerCard(p.playerId):null});return true;}
+ if(msg.type==="island_presence"){
+   if(!msg.active){presence.delete(id);return true;}
+   const x=Number(msg.x),y=Number(msg.y);if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>10000||Math.abs(y)>10000)return true;
+   presence.set(id,{id,x,y,at:Date.now()});
+   send(ws,{type:"island_people",people:[...presence.values()].filter(p=>p.id!==id&&Date.now()-p.at<5000).map(p=>({...playerCard(p.id),x:p.x,y:p.y})).filter(p=>p.id)});return true;
+ }
+ if(!["friend_request","friend_reply","friend_invite","invite_reply"].includes(msg.type))return false;
+ if(msg.type==="friend_request"||msg.type==="friend_reply"){
+   if(!target||target===id||!playerCard(target)){fail("找不到该玩家");return true;}
+   const next={friends:social.friends.map(r=>[...r]),requests:social.requests.map(r=>({...r}))};
+   if(msg.type==="friend_request"){
+     if(areFriends(id,target)){pushSocial(id);return true;}
+     if(!next.requests.some(r=>r.from===id&&r.to===target))next.requests.push({from:id,to:target});
+   }else{
+     if(!next.requests.some(r=>r.from===target&&r.to===id)){fail("好友申请不存在");return true;}
+     next.requests=next.requests.filter(r=>!(r.from===target&&r.to===id));
+     if(msg.accept===true){next.requests=next.requests.filter(r=>!(r.from===id&&r.to===target));if(!areFriends(id,target))next.friends.push([id,target]);}
+   }
+   try{persistSocial(next);pushSocial(id);pushSocial(target);}catch(e){fail("好友保存失败");}return true;
+ }
+ if(msg.type==="friend_invite"){
+   if(!areFriends(id,target)){fail("请先添加好友");return true;}
+   const other=clients.get(target);if(!other||other.ws.readyState!==1){fail("好友当前不在线");return true;}
+   if(other.teamCode&&teams.get(other.teamCode)?.match){fail("好友正在战斗");return true;}
+   let team=teams.get(client.teamCode);
+   if(!team){const code=teamCode();team={code,hostId:id,mode:"story",map:0,members:new Map([[id,{id,name:client.name,ready:false,ws}]])};teams.set(code,team);client.teamCode=code;broadcastTeam(team);}
+   if(team.match||team.members.size>=8||team.members.has(target)){fail("当前队伍无法邀请该好友");return true;}
+   for(const [k,v] of invites)if(v.until<Date.now()||(v.from===id&&v.to===target))invites.delete(k);
+   const key=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+   invites.set(key,{id:key,from:id,to:target,code:team.code,until:Date.now()+60000});pushSocial(target);send(ws,{type:"social_notice",message:"邀请已发送"});return true;
+ }
+ const invite=invites.get(String(msg.inviteId||""));
+ if(!invite||invite.to!==id||invite.until<Date.now()){fail("邀请已失效");pushSocial(id);return true;}
+ invites.delete(invite.id);pushSocial(id);
+ if(msg.accept!==true){const from=clients.get(invite.from);if(from)send(from.ws,{type:"social_notice",message:"好友拒绝了邀请"});return true;}
+ const team=teams.get(invite.code);
+ if(!team||team.match||team.members.size>=8||!team.members.has(invite.from)||!areFriends(id,invite.from)||teams.get(client.teamCode)?.match){fail("队伍已失效或满员");return true;}
+ if(!team.members.has(id)){leaveTeam(client);team.members.set(id,{id,name:client.name,ready:false,ws});client.teamCode=team.code;for(const m of team.members.values())m.ready=false;broadcastTeam(team);}
+ return true;
+}
 wss.on("connection",(ws)=>{
   const client={id:"",name:"车长",teamCode:"",ws};
   ws.on("message",(buf)=>{
@@ -589,13 +645,14 @@ wss.on("connection",(ws)=>{
       if(!registered){client.id="";send(ws,{type:"error",message:"请先注册唯一昵称"});return;}
       client.name=registered.name;
       clients.set(client.id,client);
-      send(ws,{type:"hello_ack",playerId:client.id});
+      send(ws,{type:"hello_ack",playerId:client.id});pushSocial(client.id);notifyFriends(client.id);
       return;
     }
     if(!client.id){
       send(ws,{type:"error",message:"请先完成玩家连接"});
       return;
     }
+    if(handleSocial(client,ws,msg))return;
     if(msg.type==="create_team"){
       leaveTeam(client);
       const code=teamCode();
@@ -655,7 +712,7 @@ wss.on("connection",(ws)=>{
   });
   ws.on("close",()=>{
     leaveTeam(client);
-    if(client.id)clients.delete(client.id);
+    if(client.id&&clients.get(client.id)===client){clients.delete(client.id);presence.delete(client.id);notifyFriends(client.id);}
   });
 });
 
