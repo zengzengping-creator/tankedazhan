@@ -249,8 +249,8 @@ function renderPartyTeam(title, body) {
     const url=body.querySelector("#party-server-url")?.value.trim()||"";
     const name=body.querySelector("#party-player-name")?.value.trim()||player.name;
     if(typeof setCommunityServerUrl==="function")setCommunityServerUrl(url);
-    if(typeof setCommunityPlayerName==="function")setCommunityPlayerName(name);
     try{
+      if(typeof setCommunityPlayerName==="function")await setCommunityPlayerName(name);
       if(typeof ensureTeamConnection==="function")await ensureTeamConnection();
       metaToast("🌐 组队服务器已连接");
       renderPartyTeam(title,body);
