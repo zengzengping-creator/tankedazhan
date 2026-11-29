@@ -1388,6 +1388,8 @@
       // 摩天轮真正3D旋转
       const wheel = islandScene.children.find((o) => o.userData?.buildingId === "wheel");
       if(wheel?.userData.rotor){const rotor=wheel.userData.rotor;rotor.rotation.z+=.006;for(const c of rotor.children)if(c.userData.cabin)c.rotation.z=-rotor.rotation.z;
+        if(!wheel.userData.rider){const cabin=rotor.children.find(c=>c.userData.cabin);if(cabin){const rider=makeHumanMesh("#68b9ee");rider.scale.setScalar(.27);rider.position.y=-.15;cabin.add(rider);wheel.userData.rider=rider;}}
+        if(wheel.userData.rider)wheel.userData.rider.visible=globalThis.islandWheelRideUntil>performance.now();
         if(globalThis.islandWheelRideUntil>performance.now()){const a=rotor.rotation.z;const p=new THREE.Vector3(-Math.sin(a)*1.15,1.65+Math.cos(a)*1.15,0);wheel.localToWorld(p);islandCameraSetup.controls.target.copy(p);islandCameraSetup.camera.position.set(p.x+3,p.y+1.4,p.z+4);}
       }
       if(islandFountain){const t=performance.now()/1000;for(const d of islandFountain.userData.drops){const phase=(t*(globalThis.islandFountainUntil>performance.now()?1.8:1)+d.userData.phase)%1;d.position.y=.25+Math.sin(phase*Math.PI)*1.3;d.position.x=Math.cos(d.userData.angle)*phase*.75;d.position.z=Math.sin(d.userData.angle)*phase*.75;}}
